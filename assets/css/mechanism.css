@@ -1,0 +1,33 @@
+/**
+ * The frame a [welldosu_form] form is shown in.
+ *
+ * The form's own design — colours, font, spacing, the site owner's custom CSS — is set in the Well
+ * Done Suite console and applies inside the frame; this file only sizes the frame on the page.
+ *
+ * @package Welldosu_Connector
+ */
+
+.welldosu-form-embed {
+	width: 100%;
+	margin: 0 0 1.5em;
+}
+
+.welldosu-form-frame {
+	display: block;
+	width: 100%;
+	min-height: 520px;
+	border: 0;
+	background: transparent;
+	color-scheme: normal;
+}
+
+.welldosu-form-notice {
+	margin: 0 0 1.5em;
+	padding: 12px 14px;
+	border: 1px dashed #c3c4c7;
+	border-radius: 6px;
+	background: #f6f7f7;
+	color: #50575e;
+	font-size: 14px;
+	line-height: 1.5;
+}

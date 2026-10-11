@@ -1,0 +1,300 @@
+/* Well Done Suite — wp-admin settings page
+	Brand tokens v2.3 · well-done-suite connector plugin
+	─────────────────────────────────────────────────────
+	The page sits inside wp-admin (white, #f0f0f1 body). All
+	Connector chrome lives inside .welldosu-page-wrap — nothing leaks. */
+
+@font-face {
+	font-family: 'Onest';
+	src: url('../fonts/onest-400.ttf') format('truetype');
+	font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+	font-family: 'Onest';
+	src: url('../fonts/onest-500.ttf') format('truetype');
+	font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+	font-family: 'Onest';
+	src: url('../fonts/onest-600.ttf') format('truetype');
+	font-weight: 600; font-style: normal; font-display: swap;
+}
+
+/* ── Brand tokens (scoped) ───────────────────────────────────── */
+.welldosu-page-wrap {
+	--wd-paper:     #F9FAFC;
+	--wd-card:      #FFFFFF;
+	--wd-line:      #E3E6EA;
+	--wd-line-soft: #F1F4F6;
+	--wd-text:      #262C32;
+	--wd-text-2:    #4E555D;
+	--wd-text-3:    #646B74;
+	--wd-action:    #080B0F;
+	--wd-action-ring: 0 0 0 2px #0683E8;
+	--wd-link:      #0667CD;
+	--wd-accent:    #0683E8;
+	--wd-green-400: #42B56B;
+	--wd-green-600: #0E803B;
+	--wd-green-bg:  #DBFDE9;
+	--wd-green-line:#91E5B1;
+	--wd-red-600:   #B8342F;
+	--wd-red-200:   #FEBCB8;
+	--wd-shadow-1:  0 1px 2px rgba(8,11,15,.06), 0 1px 1px rgba(8,11,15,.04);
+	--wd-shadow-2:  0 10px 30px rgba(8,11,15,.12), 0 2px 6px rgba(8,11,15,.06);
+	--wd-r-card:    10px;
+	--wd-r-control: 7px;
+	--wd-font:      'Onest', system-ui, -apple-system, sans-serif;
+	--wd-mono:      'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	font-family: var(--wd-font);
+	color: var(--wd-text);
+	max-width: 680px;
+	margin-top: 24px;
+}
+
+/* ── Page header ─────────────────────────────────────────────── */
+.welldosu-page-header {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin-bottom: 24px;
+}
+.welldosu-page-header h1 {
+	font-family: var(--wd-font);
+	font-size: 22px;
+	font-weight: 600;
+	letter-spacing: -0.022em;
+	color: var(--wd-text);
+	margin: 0;
+	padding: 0;
+	line-height: 1;
+}
+.welldosu-page-header h1 span {
+	font-size: 10px;
+	font-weight: 500;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--wd-text-3);
+	vertical-align: super;
+	margin-left: 4px;
+}
+.welldosu-mark {
+	flex-shrink: 0;
+	width: 36px;
+	height: 36px;
+	border-radius: 8px;
+	overflow: hidden;
+	display: block;
+}
+.welldosu-mark img {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+/* ── Card ────────────────────────────────────────────────────── */
+.welldosu-card {
+	background: var(--wd-card);
+	border: 1px solid var(--wd-line);
+	border-radius: var(--wd-r-card);
+	box-shadow: var(--wd-shadow-1);
+	overflow: hidden;
+}
+.welldosu-card + .welldosu-card {
+	margin-top: 16px;
+}
+
+/* ── Card sections ───────────────────────────────────────────── */
+.welldosu-card-body {
+	padding: 24px;
+}
+.welldosu-card-body + .welldosu-card-body {
+	border-top: 1px solid var(--wd-line-soft);
+}
+.welldosu-card-footer {
+	padding: 14px 24px;
+	background: var(--wd-paper);
+	border-top: 1px solid var(--wd-line);
+}
+
+/* ── Status badge ────────────────────────────────────────────── */
+.welldosu-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 12px;
+	font-weight: 500;
+	letter-spacing: 0.01em;
+	padding: 4px 10px;
+	border-radius: 99px;
+}
+.welldosu-status--connected {
+	background: var(--wd-green-bg);
+	border: 1px solid var(--wd-green-line);
+	color: var(--wd-green-600);
+}
+.welldosu-status--disconnected {
+	background: var(--wd-line-soft);
+	border: 1px solid var(--wd-line);
+	color: var(--wd-text-3);
+}
+.welldosu-status-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+	flex-shrink: 0;
+}
+
+/* ── Type inside card ────────────────────────────────────────── */
+.welldosu-card-heading {
+	font-family: var(--wd-font);
+	font-size: 15px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	color: var(--wd-text);
+	margin: 0 0 6px;
+}
+.welldosu-card-title-row,
+.welldosu-card-footer-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+.welldosu-card-title-row { margin-bottom: 18px; }
+.welldosu-card-title-row .welldosu-card-heading { margin: 0; }
+.welldosu-card + .welldosu-card { margin-top: 18px; }
+.welldosu-disclosure-list { margin: 12px 0 0 1.5em; list-style: disc; }
+.welldosu-endpoint-table { margin-top: 12px; }
+.welldosu-endpoint-table .welldosu-endpoint-col { width: 30%; }
+.welldosu-endpoint-table .welldosu-requirement-col { width: 14%; }
+.welldosu-status-table { margin-top: 12px; }
+.welldosu-status-table td:first-child { width: 40%; }
+.welldosu-status-positive { color: var(--wd-green-600); }
+.welldosu-status-muted { color: var(--wd-text-3); }
+.welldosu-card-body p {
+	font-family: var(--wd-font);
+	font-size: 13px;
+	color: var(--wd-text-2);
+	margin: 0 0 18px;
+	line-height: 1.55;
+}
+.welldosu-card-body p:last-child { margin-bottom: 0; }
+.welldosu-card-body a {
+	color: var(--wd-link);
+	text-decoration: none;
+}
+.welldosu-card-body a:hover { text-decoration: underline; }
+
+/* ── Field: tenant ID display ────────────────────────────────── */
+.welldosu-field {
+	margin-top: 18px;
+}
+.welldosu-field-label {
+	display: block;
+	font-size: 10px;
+	font-weight: 500;
+	text-transform: uppercase;
+	letter-spacing: 0.13em;
+	color: var(--wd-text-3);
+	margin-bottom: 6px;
+}
+.welldosu-field-value {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	background: var(--wd-paper);
+	border: 1px solid var(--wd-line);
+	border-radius: var(--wd-r-control);
+	padding: 9px 12px;
+	font-family: var(--wd-mono);
+	font-size: 12.5px;
+	color: var(--wd-text);
+	word-break: break-all;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────── */
+.welldosu-btn,
+.welldosu-page-wrap .button.welldosu-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-family: var(--wd-font);
+	font-size: 13.5px;
+	font-weight: 500;
+	line-height: 1;
+	padding: 10px 20px;
+	border-radius: var(--wd-r-control);
+	border: none;
+	cursor: pointer;
+	text-decoration: none;
+	transition: box-shadow 120ms ease, background 120ms ease, color 120ms ease, border-color 120ms ease;
+	height: auto;
+}
+
+/* Primary — ink fill */
+.welldosu-btn-primary {
+	background: var(--wd-action);
+	color: #fff !important;
+}
+.welldosu-btn-primary:hover,
+.welldosu-btn-primary:focus-visible {
+	background: var(--wd-action);
+	color: #fff !important;
+	box-shadow: var(--wd-action-ring);
+	outline: none;
+}
+.welldosu-btn-primary:focus-visible { outline: none; }
+
+/* Destructive — white with red border/text; fills on hover */
+.welldosu-btn-destructive {
+	background: #fff;
+	color: var(--wd-red-600) !important;
+	border: 1px solid var(--wd-red-200) !important;
+	box-shadow: none;
+}
+.welldosu-btn-destructive:hover {
+	background: var(--wd-red-600);
+	color: #fff !important;
+	border-color: var(--wd-red-600) !important;
+}
+.welldosu-btn-destructive:focus-visible {
+	outline: 2px solid var(--wd-red-600);
+	outline-offset: 2px;
+}
+
+/* ── Notices ─────────────────────────────────────────────────── */
+.welldosu-notice {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	border-radius: var(--wd-r-control);
+	padding: 12px 14px;
+	font-size: 13px;
+	margin-bottom: 20px;
+	border-left: 3px solid;
+	line-height: 1.5;
+}
+.welldosu-notice--positive {
+	background: linear-gradient(135deg, #EEFFF6 0%, #BDF6D3 100%);
+	border-color: #289A4E;
+	color: #03662C;
+}
+.welldosu-notice--error {
+	background: linear-gradient(135deg, #FFF8F8 0%, #FFDDDB 100%);
+	border-color: #D84944;
+	color: #95241E;
+}
+.welldosu-notice p { margin: 0; color: inherit; font-size: inherit; }
+
+/* ── Legal line ──────────────────────────────────────────────── */
+.welldosu-legal {
+	font-size: 12px;
+	color: var(--wd-text-3);
+	margin: 0;
+	line-height: 1.5;
+}
+.welldosu-legal a { color: var(--wd-link); text-decoration: none; }
+.welldosu-legal a:hover { text-decoration: underline; }
