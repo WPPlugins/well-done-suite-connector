@@ -34,6 +34,112 @@ final class Welldosu_Connector_Products {
 	/** Gallery images accepted in one update. */
 	private const MAX_GALLERY = 20;
 
+	/** Cross-sells, upsells or bundle members accepted in one update. */
+	private const MAX_RELATED = 50;
+
+	/** Attributes accepted in one update. */
+	private const MAX_ATTRIBUTES = 40;
+
+	/**
+	 * Names of shared attributes used in this request, by taxonomy. WooCommerce caches attribute
+	 * names for the request, so one created here would otherwise read back as its taxonomy.
+	 *
+	 * @var array<string, string>
+	 */
+	private static array $attribute_labels = array();
+
+	/** Bundle members as JSON product_id/quantity rows, read by the Well Done Suite storefront. */
+	private const BUNDLE_META = '_wds_bundle_members';
+
+	/** Percentage off when the whole bundle is in the basket. */
+	private const DISCOUNT_META = '_wds_bundle_discount_percent';
+
+	/** The connector's own SEO fields: read back, and printed when no SEO plugin is active. */
+	private const SEO_META = array(
+		'seo_title'       => '_welldosu_seo_title',
+		'seo_description' => '_welldosu_seo_description',
+	);
+
+	/** The fields Yoast SEO, Rank Math and SEOPress read, written only while that plugin is active. */
+	private const SEO_PLUGIN_META = array(
+		'yoast'     => array(
+			'seo_title'       => '_yoast_wpseo_title',
+			'seo_description' => '_yoast_wpseo_metadesc',
+		),
+		'rank_math' => array(
+			'seo_title'       => 'rank_math_title',
+			'seo_description' => 'rank_math_description',
+		),
+		'seopress'  => array(
+			'seo_title'       => '_seopress_titles_title',
+			'seo_description' => '_seopress_titles_desc',
+		),
+	);
+
+	/** Print the console's SEO title and description on product pages when no SEO plugin does. */
+	public static function register(): void {
+		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 20 );
+		add_action( 'wp_head', array( self::class, 'meta_description' ), 1 );
+	}
+
+	/** Whether an SEO plugin that prints its own title and description is active. */
+	private static function seo_plugin_active(): bool {
+		return (bool) self::active_seo_plugins() || defined( 'AIOSEO_VERSION' );
+	}
+
+	/**
+	 * The SEO plugins the connector writes for that are active on this site.
+	 *
+	 * @return array<int, string> Keys of SEO_PLUGIN_META.
+	 */
+	private static function active_seo_plugins(): array {
+		$active = array(
+			'yoast'     => defined( 'WPSEO_VERSION' ),
+			'rank_math' => class_exists( 'RankMath' ),
+			'seopress'  => defined( 'SEOPRESS_VERSION' ),
+		);
+		return array_keys( array_filter( $active ) );
+	}
+
+	/**
+	 * Meta keys for one SEO field: the connector's own, then those of the active SEO plugins.
+	 *
+	 * @param string $key seo_title or seo_description.
+	 * @return array<int, string>
+	 */
+	private static function seo_meta_keys( string $key ): array {
+		$keys = array( self::SEO_META[ $key ] );
+		foreach ( self::active_seo_plugins() as $plugin ) {
+			$keys[] = self::SEO_PLUGIN_META[ $plugin ][ $key ];
+		}
+		return $keys;
+	}
+
+	/**
+	 * The product's SEO title, when the console set one and no SEO plugin handles titles.
+	 *
+	 * @param string $title Title chosen so far.
+	 * @return string
+	 */
+	public static function document_title( $title ) {
+		if ( self::seo_plugin_active() || ! function_exists( 'is_product' ) || ! is_product() ) {
+			return $title;
+		}
+		$own = (string) get_post_meta( (int) get_queried_object_id(), self::SEO_META['seo_title'], true );
+		return '' !== $own ? $own : $title;
+	}
+
+	/** The product's meta description, when the console set one and no SEO plugin prints one. */
+	public static function meta_description(): void {
+		if ( self::seo_plugin_active() || ! function_exists( 'is_product' ) || ! is_product() ) {
+			return;
+		}
+		$own = (string) get_post_meta( (int) get_queried_object_id(), self::SEO_META['seo_description'], true );
+		if ( '' !== $own ) {
+			printf( "<meta name=\"description\" content=\"%s\" />\n", esc_attr( $own ) );
+		}
+	}
+
 	/** Register REST routes for this adapter. */
 	public static function register_routes(): void {
 		register_rest_route(
@@ -292,6 +398,23 @@ final class Welldosu_Connector_Products {
 		if ( is_wp_error( $image_error ) ) {
 			return new \WP_REST_Response( array( 'error' => $image_error->get_error_message() ), 422 );
 		}
+		$unknown = array();
+		if ( array_key_exists( 'cross_sell_skus', $json ) ) {
+			$product->set_cross_sell_ids( self::ids_for_skus( $json['cross_sell_skus'], $id, $unknown ) );
+		}
+		if ( array_key_exists( 'upsell_skus', $json ) ) {
+			$product->set_upsell_ids( self::ids_for_skus( $json['upsell_skus'], $id, $unknown ) );
+		}
+		if ( array_key_exists( 'attributes', $json ) && is_array( $json['attributes'] ) ) {
+			$attribute_error = self::apply_attributes( $product, $json['attributes'] );
+			if ( is_wp_error( $attribute_error ) ) {
+				return new \WP_REST_Response( array( 'error' => $attribute_error->get_error_message() ), 422 );
+			}
+		}
+		if ( array_key_exists( 'bundle', $json ) ) {
+			self::apply_bundle( $product, $json['bundle'], $unknown );
+		}
+		self::apply_seo( $product, $json );
 
 		$saved = Welldosu_Connector_Rest::with_authorized_user(
 			'edit_product',
@@ -324,13 +447,20 @@ final class Welldosu_Connector_Products {
 				return new \WP_REST_Response( array( 'error' => $variation_error->get_error_message() ), 422 );
 			}
 		}
+		if ( array_key_exists( 'image_alts', $json ) && is_array( $json['image_alts'] ) ) {
+			self::apply_image_alts( $json['image_alts'] );
+		}
 
 		$fresh = wc_get_product( $id );
 		if ( ! $fresh ) {
 			return new \WP_REST_Response( array( 'error' => 'Failed to retrieve updated product.' ), 500 );
 		}
 
-		$response = new \WP_REST_Response( self::prepare_item( $fresh ), 200 );
+		$item = self::prepare_item( $fresh );
+		if ( $unknown ) {
+			$item['unknown_skus'] = array_values( array_unique( $unknown ) );
+		}
+		$response = new \WP_REST_Response( $item, 200 );
 		Welldosu_Connector_Rest::save_idempotency( $request, $response );
 		return $response;
 	}
@@ -453,18 +583,15 @@ final class Welldosu_Connector_Products {
 	}
 
 	/**
-	 * Find the media library item for an image address, copying it into the library first when
-	 * it lives elsewhere. A copied image remembers where it came from, so sending the same
-	 * address again reuses it instead of copying it twice.
+	 * The media library item already holding an image address: the file itself, a resized copy of
+	 * it, or an image copied from that address before. 0 when there is none; nothing is copied.
 	 *
-	 * @param string $url        Image address.
-	 * @param int    $product_id Product the copied image is attached to.
-	 * @return int|\WP_Error Attachment ID.
+	 * @param string $url Image address.
 	 */
-	private static function attachment_for_url( string $url, int $product_id ) {
+	private static function existing_attachment( string $url ): int {
 		$url = esc_url_raw( $url );
-		if ( '' === $url || ! wp_http_validate_url( $url ) ) {
-			return new \WP_Error( 'welldosu_image_url', __( 'An image address is not valid.', 'well-done-suite-connector' ) );
+		if ( '' === $url ) {
+			return 0;
 		}
 		$local = attachment_url_to_postid( $url );
 		if ( 0 === $local ) {
@@ -486,8 +613,362 @@ final class Welldosu_Connector_Products {
 				'meta_value'     => $url, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
 			)
 		);
-		if ( ! empty( $copied ) ) {
-			return (int) $copied[0];
+		return empty( $copied ) ? 0 : (int) $copied[0];
+	}
+
+	/**
+	 * Set alt text on the product's images, keyed by the address the console knows each image by.
+	 * Addresses that are not in the media library are skipped.
+	 *
+	 * @param array<string, mixed> $alts Image address => alt text.
+	 */
+	private static function apply_image_alts( array $alts ): void {
+		foreach ( array_slice( $alts, 0, self::MAX_GALLERY + 1, true ) as $url => $alt ) {
+			$image_id = self::existing_attachment( (string) $url );
+			if ( $image_id > 0 && Welldosu_Connector_Rest::authorized_user_can( 'edit_post', $image_id ) ) {
+				update_post_meta( $image_id, '_wp_attachment_image_alt', sanitize_text_field( (string) $alt ) );
+			}
+		}
+	}
+
+	/**
+	 * Product IDs for a list of SKUs. SKUs with no product are added to `$unknown`.
+	 *
+	 * @param mixed              $skus    Submitted SKUs.
+	 * @param int                $self_id The product being edited, never linked to itself.
+	 * @param array<int, string> $unknown SKUs that matched nothing.
+	 * @return array<int, int>
+	 */
+	private static function ids_for_skus( $skus, int $self_id, array &$unknown ): array {
+		$ids = array();
+		foreach ( array_slice( is_array( $skus ) ? $skus : array(), 0, self::MAX_RELATED ) as $sku ) {
+			$sku = sanitize_text_field( (string) $sku );
+			if ( '' === $sku ) {
+				continue;
+			}
+			$found = (int) wc_get_product_id_by_sku( $sku );
+			if ( 0 === $found ) {
+				$unknown[] = $sku;
+			} elseif ( $found !== $self_id ) {
+				$ids[] = $found;
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * SKUs of the given products, skipping products without one.
+	 *
+	 * @param array<int, int> $ids Product IDs.
+	 * @return array<int, string>
+	 */
+	private static function skus_for_ids( array $ids ): array {
+		$skus = array();
+		foreach ( $ids as $product_id ) {
+			$sku = (string) get_post_meta( (int) $product_id, '_sku', true );
+			if ( '' !== $sku ) {
+				$skus[] = $sku;
+			}
+		}
+		return $skus;
+	}
+
+	/**
+	 * Replace the product's attributes with the submitted list. Each row is a name, its values and
+	 * whether shoppers filter by it: filter attributes become shared WooCommerce attributes (the
+	 * ones layered navigation filters use), the rest stay on this product only. Attributes that
+	 * make variations are kept as they are.
+	 *
+	 * @param \WC_Product       $product Product to change; saved by the caller.
+	 * @param array<int, mixed> $rows    Submitted rows.
+	 * @return true|\WP_Error
+	 */
+	private static function apply_attributes( \WC_Product $product, array $rows ) {
+		$kept = array();
+		foreach ( $product->get_attributes() as $key => $attribute ) {
+			if ( $attribute instanceof \WC_Product_Attribute && $attribute->get_variation() ) {
+				$kept[ $key ] = $attribute;
+			}
+		}
+		$position = count( $kept );
+		foreach ( array_slice( $rows, 0, self::MAX_ATTRIBUTES ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$name   = sanitize_text_field( (string) ( $row['name'] ?? '' ) );
+			$values = array();
+			foreach ( is_array( $row['values'] ?? null ) ? $row['values'] : array() as $value ) {
+				$value = sanitize_text_field( (string) $value );
+				if ( '' !== $value ) {
+					$values[] = $value;
+				}
+			}
+			if ( '' === $name || ! $values ) {
+				continue;
+			}
+			$attribute = new \WC_Product_Attribute();
+			$attribute->set_position( $position );
+			$attribute->set_visible( true );
+			$attribute->set_variation( false );
+			if ( ! empty( $row['filter'] ) ) {
+				$taxonomy = self::attribute_taxonomy( $name );
+				if ( is_wp_error( $taxonomy ) ) {
+					return $taxonomy;
+				}
+				$terms = self::attribute_terms( $taxonomy['name'], $values );
+				if ( ! $terms ) {
+					continue;
+				}
+				$key = $taxonomy['name'];
+				$attribute->set_id( $taxonomy['id'] );
+				$attribute->set_name( $taxonomy['name'] );
+				$attribute->set_options( $terms );
+			} else {
+				$key = sanitize_title( $name );
+				$attribute->set_id( 0 );
+				$attribute->set_name( $name );
+				$attribute->set_options( $values );
+			}
+			if ( isset( $kept[ $key ] ) ) {
+				continue;
+			}
+			$kept[ $key ] = $attribute;
+			++$position;
+		}
+		$product->set_attributes( $kept );
+		return true;
+	}
+
+	/**
+	 * The shared attribute with this name, created when missing and the connecting administrator
+	 * may manage WooCommerce.
+	 *
+	 * @param string $label Attribute name as shoppers see it.
+	 * @return array{id: int, name: string}|\WP_Error
+	 */
+	private static function attribute_taxonomy( string $label ) {
+		$slug = substr( wc_sanitize_taxonomy_name( $label ), 0, 28 );
+		$id   = 0;
+		foreach ( wc_get_attribute_taxonomies() as $existing ) {
+			if ( 0 === strcasecmp( (string) $existing->attribute_label, $label ) || (string) $existing->attribute_name === $slug ) {
+				$id    = (int) $existing->attribute_id;
+				$slug  = (string) $existing->attribute_name;
+				$label = (string) $existing->attribute_label;
+				break;
+			}
+		}
+		if ( 0 === $id ) {
+			if ( ! Welldosu_Connector_Rest::authorized_user_can( 'manage_woocommerce' ) ) {
+				return new \WP_Error(
+					'welldosu_attribute_cap',
+					/* translators: %s: attribute name. */
+					sprintf( __( 'The user who connected this site cannot add the product attribute "%s".', 'well-done-suite-connector' ), $label )
+				);
+			}
+			$created = wc_create_attribute(
+				array(
+					'name'         => $label,
+					'slug'         => $slug,
+					'type'         => 'select',
+					'order_by'     => 'menu_order',
+					'has_archives' => false,
+				)
+			);
+			if ( is_wp_error( $created ) ) {
+				return $created;
+			}
+			$id = (int) $created;
+		}
+		$taxonomy                            = wc_attribute_taxonomy_name( $slug );
+		self::$attribute_labels[ $taxonomy ] = $label;
+		if ( ! taxonomy_exists( $taxonomy ) ) {
+			// WooCommerce registers attribute taxonomies on init; one created in this request is not yet.
+			register_taxonomy(
+				$taxonomy,
+				array( 'product' ),
+				array(
+					'hierarchical' => false,
+					'show_ui'      => false,
+					'query_var'    => false,
+					'rewrite'      => false,
+				)
+			);
+		}
+		return array(
+			'id'   => $id,
+			'name' => $taxonomy,
+		);
+	}
+
+	/**
+	 * Term IDs for attribute values, creating missing values when the connecting administrator may
+	 * manage product terms.
+	 *
+	 * @param string             $taxonomy Attribute taxonomy (pa_*).
+	 * @param array<int, string> $values   Value names.
+	 * @return array<int, int>
+	 */
+	private static function attribute_terms( string $taxonomy, array $values ): array {
+		$ids = array();
+		foreach ( $values as $value ) {
+			$term = get_term_by( 'name', $value, $taxonomy );
+			if ( $term instanceof \WP_Term ) {
+				$ids[] = (int) $term->term_id;
+				continue;
+			}
+			if ( ! Welldosu_Connector_Rest::authorized_user_can( 'manage_product_terms' ) ) {
+				continue;
+			}
+			$created = wp_insert_term( $value, $taxonomy );
+			if ( ! is_wp_error( $created ) ) {
+				$ids[] = (int) $created['term_id'];
+			} elseif ( 'term_exists' === $created->get_error_code() ) {
+				$ids[] = (int) $created->get_error_data();
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * The product's attributes, without those that make variations.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array<int, array{name: string, values: array<int, string>, filter: bool}>
+	 */
+	private static function attribute_rows( \WC_Product $product ): array {
+		$rows = array();
+		foreach ( $product->get_attributes() as $attribute ) {
+			if ( ! $attribute instanceof \WC_Product_Attribute || $attribute->get_variation() ) {
+				continue;
+			}
+			$taxonomy = $attribute->is_taxonomy();
+			$terms    = $taxonomy ? $attribute->get_terms() : null;
+			$rows[]   = array(
+				'name'   => $taxonomy ? ( self::$attribute_labels[ $attribute->get_name() ] ?? wc_attribute_label( $attribute->get_name() ) ) : $attribute->get_name(),
+				'values' => $taxonomy ? array_values( wp_list_pluck( is_array( $terms ) ? $terms : array(), 'name' ) ) : array_values( array_map( 'strval', $attribute->get_options() ) ),
+				'filter' => $taxonomy,
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * Store the bundle: members by SKU with quantities, and the discount for buying them together.
+	 * An empty bundle removes it.
+	 *
+	 * @param \WC_Product        $product Product to change; saved by the caller.
+	 * @param mixed              $bundle  Submitted bundle.
+	 * @param array<int, string> $unknown SKUs that matched nothing.
+	 */
+	private static function apply_bundle( \WC_Product $product, $bundle, array &$unknown ): void {
+		$items = is_array( $bundle ) && is_array( $bundle['items'] ?? null ) ? $bundle['items'] : array();
+		if ( ! $items ) {
+			$product->delete_meta_data( self::BUNDLE_META );
+			$product->delete_meta_data( self::DISCOUNT_META );
+			return;
+		}
+		$members = array();
+		foreach ( array_slice( $items, 0, self::MAX_RELATED ) as $item ) {
+			$sku   = is_array( $item ) ? sanitize_text_field( (string) ( $item['sku'] ?? '' ) ) : '';
+			$found = '' === $sku ? 0 : (int) wc_get_product_id_by_sku( $sku );
+			if ( 0 === $found ) {
+				if ( '' !== $sku ) {
+					$unknown[] = $sku;
+				}
+				continue;
+			}
+			$members[] = array(
+				'product_id' => $found,
+				'quantity'   => max( 1, absint( $item['quantity'] ?? 1 ) ),
+			);
+		}
+		$product->update_meta_data( self::BUNDLE_META, (string) wp_json_encode( $members ) );
+		$product->update_meta_data( self::DISCOUNT_META, (string) min( 100, max( 0, (float) ( $bundle['discount_percent'] ?? 0 ) ) ) );
+	}
+
+	/**
+	 * The bundle with members as SKUs, or null when the product is not a bundle.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array{items: array<int, array{sku: string, quantity: int}>, discount_percent: float}|null
+	 */
+	private static function bundle_of( \WC_Product $product ): ?array {
+		$raw = json_decode( (string) $product->get_meta( self::BUNDLE_META, true ), true );
+		if ( ! is_array( $raw ) || ! $raw ) {
+			return null;
+		}
+		$items = array();
+		foreach ( $raw as $row ) {
+			$sku = is_array( $row ) ? (string) get_post_meta( (int) ( $row['product_id'] ?? 0 ), '_sku', true ) : '';
+			if ( '' !== $sku ) {
+				$items[] = array(
+					'sku'      => $sku,
+					'quantity' => max( 1, (int) ( $row['quantity'] ?? 1 ) ),
+				);
+			}
+		}
+		return array(
+			'items'            => $items,
+			'discount_percent' => (float) $product->get_meta( self::DISCOUNT_META, true ),
+		);
+	}
+
+	/**
+	 * Write the SEO title and meta description that are in the body, in the connector's own fields
+	 * and those of the active SEO plugins. An empty value removes it.
+	 *
+	 * @param \WC_Product          $product Product to change; saved by the caller.
+	 * @param array<string, mixed> $json    Request body.
+	 */
+	private static function apply_seo( \WC_Product $product, array $json ): void {
+		foreach ( array_keys( self::SEO_META ) as $key ) {
+			if ( ! array_key_exists( $key, $json ) ) {
+				continue;
+			}
+			$value = sanitize_text_field( (string) $json[ $key ] );
+			foreach ( self::seo_meta_keys( $key ) as $meta_key ) {
+				if ( '' === $value ) {
+					$product->delete_meta_data( $meta_key );
+				} else {
+					$product->update_meta_data( $meta_key, $value );
+				}
+			}
+		}
+	}
+
+	/**
+	 * The product's SEO title or description: the console's own, else the first active SEO plugin's.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param string      $key     seo_title or seo_description.
+	 */
+	private static function seo_value( \WC_Product $product, string $key ): string {
+		foreach ( self::seo_meta_keys( $key ) as $meta_key ) {
+			$value = (string) $product->get_meta( $meta_key, true );
+			if ( '' !== $value ) {
+				return $value;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Find the media library item for an image address, copying it into the library first when
+	 * it lives elsewhere. A copied image remembers where it came from, so sending the same
+	 * address again reuses it instead of copying it twice.
+	 *
+	 * @param string $url        Image address.
+	 * @param int    $product_id Product the copied image is attached to.
+	 * @return int|\WP_Error Attachment ID.
+	 */
+	private static function attachment_for_url( string $url, int $product_id ) {
+		$url = esc_url_raw( $url );
+		if ( '' === $url || ! wp_http_validate_url( $url ) ) {
+			return new \WP_Error( 'welldosu_image_url', __( 'An image address is not valid.', 'well-done-suite-connector' ) );
+		}
+		$existing = self::existing_attachment( $url );
+		if ( $existing > 0 ) {
+			return $existing;
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -611,6 +1092,13 @@ final class Welldosu_Connector_Products {
 			'date_created'      => $product->get_date_created() ? $product->get_date_created()->date( 'Y-m-d H:i:s' ) : null,
 			'date_modified'     => $product->get_date_modified() ? $product->get_date_modified()->date( 'Y-m-d H:i:s' ) : null,
 			'variations'        => self::variation_rows( $product ),
+			'rich_sync'         => true,
+			'cross_sell_skus'   => self::skus_for_ids( $product->get_cross_sell_ids() ),
+			'upsell_skus'       => self::skus_for_ids( $product->get_upsell_ids() ),
+			'attributes'        => self::attribute_rows( $product ),
+			'seo_title'         => self::seo_value( $product, 'seo_title' ),
+			'seo_description'   => self::seo_value( $product, 'seo_description' ),
+			'bundle'            => self::bundle_of( $product ),
 		);
 	}
 

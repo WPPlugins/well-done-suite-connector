@@ -162,6 +162,17 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.1', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'Product updates from the console can set cross-sells and upsells by SKU, attributes (shared ones for filters, product-only ones for the rest of the specification), the SEO title and meta description, alt text on the product’s images, and a bundle with a discount. Attributes that make variations are never changed.', 'well-done-suite-connector' ); ?></li>
+						<li><?php esc_html_e( 'The SEO title and description are kept in this plugin’s own product fields, and also written to Yoast SEO, Rank Math or SEOPress when that plugin is active; their fields are not touched while they are inactive. With no SEO plugin active, this plugin prints them on the product page.', 'well-done-suite-connector' ); ?></li>
+						<li><?php esc_html_e( 'New shared attributes and values are created only when the administrator who connected the site may manage WooCommerce and product terms.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.0', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'Shop orders can be moved along from the console: their status (pending payment, on hold, processing, completed or cancelled), order notes and tracking. Status changes go through WooCommerce, so its customer emails and stock changes happen as they do in wp-admin. Each change needs the administrator who connected the site to be allowed to edit shop orders. Orders are still never created, refunded, repriced or deleted from the console.', 'well-done-suite-connector' ); ?></li>
@@ -220,10 +231,10 @@ final class Welldosu_Connector_Overview {
 			array( 'PATCH /wds/v1/content/{id}', __( 'Update the title, body, excerpt or status of a content item. Its author is kept.', 'well-done-suite-connector' ), $write ),
 			array( 'DELETE /wds/v1/content/{id}', __( 'Move a content item to the trash. Refused when the trash is disabled; nothing is deleted permanently.', 'well-done-suite-connector' ), $write ),
 			array( 'POST /wds/v1/media', __( 'Add one image (JPEG, PNG, GIF, WebP, AVIF) or PDF to the media library. The file’s real type must match its name.', 'well-done-suite-connector' ), $write ),
-			array( 'GET /wds/v1/products', __( 'WooCommerce catalogue: names, descriptions, SKUs, prices, stock, categories, tags, images, variations and addresses.', 'well-done-suite-connector' ), $read ),
+			array( 'GET /wds/v1/products', __( 'WooCommerce catalogue: names, descriptions, SKUs, prices, stock, categories, tags, images with alt text, variations, attributes, cross-sells, upsells, bundles, SEO title and description, and addresses.', 'well-done-suite-connector' ), $read ),
 			array( 'GET /wds/v1/products/{id}', __( 'One product with the same fields.', 'well-done-suite-connector' ), $read ),
 			array( 'POST /wds/v1/products', __( 'Create a draft simple product, or a hidden virtual product that stands for a service sold through quotes and bookings.', 'well-done-suite-connector' ), $write ),
-			array( 'PATCH /wds/v1/products/{id}', __( 'Update a product’s name, descriptions, prices, SKU, stock, status, categories, tags, images and listed variations. An image given as a web address is copied into the media library once. Never deletes a product or a variation.', 'well-done-suite-connector' ), $write ),
+			array( 'PATCH /wds/v1/products/{id}', __( 'Update a product’s name, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundle, SEO title and description, and listed variations. An image given as a web address is copied into the media library once. Never deletes a product or a variation.', 'well-done-suite-connector' ), $write ),
 			array( 'GET /wds/v1/orders', __( 'WooCommerce orders: order and customer IDs, status, totals, payment-method label, billing name, company, email, country, city, postcode, line items, dates, customer note and tracking. Never card, bank or gateway data. Can be narrowed to one customer by user ID or billing email, for the customer portal.', 'well-done-suite-connector' ), $read ),
 			array( 'GET /wds/v1/orders/{id}', __( 'One order with the same fields and its order notes.', 'well-done-suite-connector' ), $read ),
 			array( 'PATCH /wds/v1/orders/{id}', __( 'Set an order to pending payment, on hold, processing, completed or cancelled through WooCommerce, which sends its usual customer emails; add an order note, emailed by WooCommerce when it is for the customer; record a tracking number and link. Never creates, refunds, reprices or deletes an order.', 'well-done-suite-connector' ), $write ),

@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.0
+Stable tag: 0.6.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -17,7 +17,7 @@ Well Done Suite is a hosted console a business runs its day from: enquiries, quo
 = What the console can do with your site =
 
 * **Pages and posts.** Read posts, pages and other public content types, create and update them, and move them to the trash.
-* **WooCommerce catalogue.** Read products and variations, create draft products — including hidden virtual products that stand for services sold through quotes and bookings — and update names, descriptions, prices, SKU, stock, status, categories, tags and images.
+* **WooCommerce catalogue.** Read products and variations, create draft products — including hidden virtual products that stand for services sold through quotes and bookings — and update names, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundles and the SEO title and description.
 * **Shop orders.** See WooCommerce orders next to the orders kept in the console and move them along: change the status, add order notes and record tracking. WooCommerce sends its usual customer emails.
 * **Media.** Add images and PDF files to the media library.
 * **Forms.** Place enquiry forms, bookings, reservations and quote calculators built in the console on any page with the `[welldosu_form slug="…"]` shortcode.
@@ -54,7 +54,7 @@ This plugin connects to Well Done Suite, a hosted service operated by Well Done 
 * Content from public, REST-enabled post types: title, body, excerpt, status, author ID, dates and address, including drafts and private or trashed items when a signed request asks for them.
 * The site name, tagline, address, language, time zone, date and time format and first day of the week.
 * The login, display name, roles and a fixed list of permission flags of the administrator who approved the connection (no email address).
-* With WooCommerce active, the product catalogue (names, descriptions, SKUs, prices, stock, categories, tags, images, variations and addresses) and orders. Order data includes order and customer identifiers, status, totals, payment-method labels, billing name, company, email address, country, city and postcode, line items, dates, customer notes, order notes and tracking, but never payment card, bank-account or gateway credential data.
+* With WooCommerce active, the product catalogue (names, descriptions, SKUs, prices, stock, categories, tags, images with alt text, variations, attributes, cross-sells, upsells, bundles, SEO titles and descriptions, and addresses) and orders. Order data includes order and customer identifiers, status, totals, payment-method labels, billing name, company, email address, country, city and postcode, line items, dates, customer notes, order notes and tracking, but never payment card, bank-account or gateway credential data.
 
 The service can also create and update content, move content to the trash, create draft products, update product details, upload an image or PDF to the media library, and change an order's status, add an order note or record its tracking. A product image given as a web address outside the site is downloaded by WordPress into the media library, using WordPress's own safe download and image checks, and reused afterwards. An optional idempotency key lets the service safely retry a successful write for up to 24 hours.
 
@@ -120,7 +120,7 @@ Yes. It can create and update posts, pages and other public, REST-enabled conten
 
 = What can it change in WooCommerce? =
 
-It can create draft products and update existing products and their listed variations: name, descriptions, prices, SKU, stock, status, categories, tags and images. Publishing needs the administrator to be allowed to publish products. It never deletes products or variations.
+It can create draft products and update existing products and their listed variations: name, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundles and the SEO title and description. Publishing needs the administrator to be allowed to publish products. It never deletes products or variations.
 
 For orders it can set the status to pending payment, on hold, processing, completed or cancelled, add an order note and record a tracking number and link. Status changes go through WooCommerce, so its customer emails and stock changes happen as they do in wp-admin; a note for the customer is emailed by WooCommerce. Each change needs the administrator to be allowed to edit shop orders. It never creates, refunds, reprices or deletes orders, and refunded or failed orders stay as the payment provider left them.
 
@@ -161,6 +161,12 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.1 =
+* Product updates from the console can now set cross-sells and upsells (by SKU), attributes — shared attributes for the ones shoppers filter by, product-only attributes for the rest of the specification — the SEO title and meta description, alt text on the product's images, and a bundle of products with a discount. Attributes that make variations are never changed.
+* The SEO title and description are kept in the connector’s own product fields, and also written to Yoast SEO, Rank Math or SEOPress when that plugin is active. Other plugins’ fields are never touched while they are inactive. With no SEO plugin active, the connector prints the title and description on the product page itself.
+* A product read now includes its cross-sells, upsells, attributes, SEO fields and bundle, so the console can tell what the shop already holds.
+* New shared attributes and attribute values are created only when the administrator who connected the site may manage WooCommerce and product terms.
+
 = 0.6.0 =
 * Shop orders can be moved along from the console: status (pending payment, on hold, processing, completed or cancelled), order notes and tracking, through the new signed `PATCH /wds/v1/orders/{id}`. Status changes go through WooCommerce, so its customer emails and stock changes happen as in wp-admin. Each change needs the administrator who connected the site to be allowed to edit shop orders. Orders are still never created, refunded, repriced or deleted.
 * One order now comes with its order notes, and every order with the tracking recorded in the console.
@@ -169,6 +175,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.1 =
+Lets the console write a product's cross-sells, upsells, specification and filter attributes, SEO title and description, image alt text and bundle. Your connection is kept.
 
 = 0.6.0 =
 Lets the console change a shop order's status, add order notes and record tracking, checked against the permissions of the administrator who connected the site. Orders are still never created, refunded or deleted. Your connection is kept.

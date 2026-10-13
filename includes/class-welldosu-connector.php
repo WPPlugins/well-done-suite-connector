@@ -42,6 +42,7 @@ final class Welldosu_Connector {
 		Welldosu_Connector_Overview::register();
 		Welldosu_Connector_Mechanism::register();
 		Welldosu_Connector_Portal::register();
+		Welldosu_Connector_Products::register();
 	}
 
 	/** Activation hook: remember to show the one-time notice. Nothing is sent anywhere. */
