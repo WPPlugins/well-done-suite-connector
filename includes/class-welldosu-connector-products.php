@@ -48,6 +48,21 @@ final class Welldosu_Connector_Products {
 	 */
 	private static array $attribute_labels = array();
 
+	/**
+	 * Variation rows from `_product_attributes` taken before a specification write, so a save that
+	 * rebuilds that meta cannot drop an attribute a variation still points at.
+	 *
+	 * @var array<string, array<string, mixed>>
+	 */
+	private static array $preserve_variation_meta = array();
+
+	/**
+	 * Product the remembered variation rows belong to.
+	 *
+	 * @var int
+	 */
+	private static int $preserve_variation_product = 0;
+
 	/** Bundle members as JSON product_id/quantity rows, read by the Well Done Suite storefront. */
 	private const BUNDLE_META = '_wds_bundle_members';
 
@@ -359,8 +374,12 @@ final class Welldosu_Connector_Products {
 			}
 			$product->set_name( $name );
 		}
+		$warnings = array();
 		if ( array_key_exists( 'sku', $json ) ) {
-			$product->set_sku( sanitize_text_field( (string) $json['sku'] ) );
+			$sku_warning = self::assign_sku( $product, sanitize_text_field( (string) $json['sku'] ) );
+			if ( null !== $sku_warning ) {
+				$warnings[] = $sku_warning;
+			}
 		}
 		if ( array_key_exists( 'description', $json ) ) {
 			$product->set_description( wp_kses_post( (string) $json['description'] ) );
@@ -406,7 +425,7 @@ final class Welldosu_Connector_Products {
 			$product->set_upsell_ids( self::ids_for_skus( $json['upsell_skus'], $id, $unknown ) );
 		}
 		if ( array_key_exists( 'attributes', $json ) && is_array( $json['attributes'] ) ) {
-			$attribute_error = self::apply_attributes( $product, $json['attributes'] );
+			$attribute_error = self::apply_attributes( $product, $json['attributes'], $warnings );
 			if ( is_wp_error( $attribute_error ) ) {
 				return new \WP_REST_Response( array( 'error' => $attribute_error->get_error_message() ), 422 );
 			}
@@ -421,7 +440,7 @@ final class Welldosu_Connector_Products {
 			static function () use ( $product ) {
 				try {
 					return $product->save();
-				} catch ( \Exception $exception ) {
+				} catch ( \Throwable $exception ) {
 					return new \WP_Error( 'welldosu_product_save', $exception->getMessage() );
 				}
 			},
@@ -429,6 +448,9 @@ final class Welldosu_Connector_Products {
 		);
 		if ( is_wp_error( $saved ) ) {
 			return new \WP_REST_Response( array( 'error' => $saved->get_error_message() ), 422 );
+		}
+		if ( array_key_exists( 'attributes', $json ) && is_array( $json['attributes'] ) ) {
+			self::restore_variation_attribute_meta( $id );
 		}
 
 		if ( self::is_service( $product ) ) {
@@ -442,7 +464,7 @@ final class Welldosu_Connector_Products {
 			}
 		}
 		if ( array_key_exists( 'variations', $json ) && is_array( $json['variations'] ) ) {
-			$variation_error = self::update_variations( $id, $json['variations'] );
+			$variation_error = self::update_variations( $id, $json['variations'], $warnings );
 			if ( is_wp_error( $variation_error ) ) {
 				return new \WP_REST_Response( array( 'error' => $variation_error->get_error_message() ), 422 );
 			}
@@ -460,6 +482,9 @@ final class Welldosu_Connector_Products {
 		if ( $unknown ) {
 			$item['unknown_skus'] = array_values( array_unique( $unknown ) );
 		}
+		if ( $warnings ) {
+			$item['warnings'] = array_values( array_unique( $warnings ) );
+		}
 		$response = new \WP_REST_Response( $item, 200 );
 		Welldosu_Connector_Rest::save_idempotency( $request, $response );
 		return $response;
@@ -468,11 +493,12 @@ final class Welldosu_Connector_Products {
 	/**
 	 * Update child variations that belong to this product. Variations not listed are kept.
 	 *
-	 * @param int               $parent_id  Parent product ID.
-	 * @param array<int, mixed> $variations Submitted variation rows.
+	 * @param int                $parent_id  Parent product ID.
+	 * @param array<int, mixed>  $variations Submitted variation rows.
+	 * @param array<int, string> $warnings   Messages for fields that were left unchanged.
 	 * @return true|\WP_Error
 	 */
-	private static function update_variations( int $parent_id, array $variations ) {
+	private static function update_variations( int $parent_id, array $variations, array &$warnings ) {
 		foreach ( $variations as $row ) {
 			if ( ! is_array( $row ) ) {
 				continue;
@@ -489,7 +515,10 @@ final class Welldosu_Connector_Products {
 				return new \WP_Error( 'welldosu_variation_cap', __( 'The user who connected this site cannot edit a variation.', 'well-done-suite-connector' ) );
 			}
 			if ( array_key_exists( 'sku', $row ) ) {
-				$variation->set_sku( sanitize_text_field( (string) $row['sku'] ) );
+				$sku_warning = self::assign_sku( $variation, sanitize_text_field( (string) $row['sku'] ) );
+				if ( null !== $sku_warning ) {
+					$warnings[] = $sku_warning;
+				}
 			}
 			if ( array_key_exists( 'regular_price', $row ) ) {
 				$variation->set_regular_price( wc_format_decimal( (string) $row['regular_price'] ) );
@@ -505,7 +534,11 @@ final class Welldosu_Connector_Products {
 			if ( array_key_exists( 'enabled', $row ) ) {
 				$variation->set_status( $row['enabled'] ? 'publish' : 'private' );
 			}
-			$variation->save();
+			try {
+				$variation->save();
+			} catch ( \Throwable $exception ) {
+				$warnings[] = $exception->getMessage();
+			}
 		}
 		return true;
 	}
@@ -674,28 +707,103 @@ final class Welldosu_Connector_Products {
 	}
 
 	/**
-	 * Replace the product's attributes with the submitted list. Each row is a name, its values and
-	 * whether shoppers filter by it: filter attributes become shared WooCommerce attributes (the
-	 * ones layered navigation filters use), the rest stay on this product only. Attributes that
-	 * make variations are kept as they are.
+	 * Set a SKU without letting WooCommerce's duplicate-SKU exception become a critical error.
+	 * A variable product's parent SKU often matches one of its variations; leaving the SKU as it
+	 * was lets the rest of the update, including the specification, still save.
 	 *
-	 * @param \WC_Product       $product Product to change; saved by the caller.
-	 * @param array<int, mixed> $rows    Submitted rows.
-	 * @return true|\WP_Error
+	 * @param \WC_Product $product Product or variation.
+	 * @param string      $sku     Requested SKU.
+	 * @return string|null Warning when the SKU was left unchanged.
 	 */
-	private static function apply_attributes( \WC_Product $product, array $rows ) {
-		$kept = array();
-		foreach ( $product->get_attributes() as $key => $attribute ) {
-			if ( $attribute instanceof \WC_Product_Attribute && $attribute->get_variation() ) {
-				$kept[ $key ] = $attribute;
+	private static function assign_sku( \WC_Product $product, string $sku ): ?string {
+		try {
+			$product->set_sku( $sku );
+			return null;
+		} catch ( \Throwable $exception ) {
+			return $exception->getMessage();
+		}
+	}
+
+	/**
+	 * Which existing attributes a specification write must not replace, and which submitted rows
+	 * collide with them. Keys are already slugs (`sanitize_title` of the name, or the `pa_*` taxonomy).
+	 *
+	 * @param array<int, array{key: string, name: string, variation: bool}> $existing   Attributes on the product.
+	 * @param array<int, array{key: string, taxonomy: string}>              $submitted  Rows about to be written.
+	 * @param array<int, string>                                            $referenced Slugs child variations already use.
+	 * @return array{protect: array<int, string>, skip: array<int, int>}
+	 */
+	public static function plan_attribute_merge( array $existing, array $submitted, array $referenced ): array {
+		$protect    = array();
+		$blocked    = array();
+		$referenced = array_fill_keys( $referenced, true );
+		foreach ( $existing as $attribute ) {
+			$key  = (string) ( $attribute['key'] ?? '' );
+			$name = (string) ( $attribute['name'] ?? '' );
+			$used = ! empty( $attribute['variation'] ) || isset( $referenced[ $key ] ) || ( '' !== $name && isset( $referenced[ $name ] ) );
+			if ( ! $used || '' === $key ) {
+				continue;
+			}
+			$protect[]       = $key;
+			$blocked[ $key ] = true;
+			if ( '' !== $name ) {
+				$blocked[ $name ] = true;
 			}
 		}
-		$position = count( $kept );
+		$skip = array();
+		foreach ( $submitted as $index => $row ) {
+			$key      = (string) ( $row['key'] ?? '' );
+			$taxonomy = (string) ( $row['taxonomy'] ?? '' );
+			if ( ( '' !== $key && isset( $blocked[ $key ] ) ) || ( '' !== $taxonomy && isset( $blocked[ $taxonomy ] ) ) ) {
+				$skip[] = (int) $index;
+			}
+		}
+		return array(
+			'protect' => $protect,
+			'skip'    => $skip,
+		);
+	}
+
+	/**
+	 * Replace the product's non-variation attributes with the submitted list. Filter rows become
+	 * shared WooCommerce attributes; the rest stay on this product only. An attribute that makes
+	 * variations — or that any child variation already references — is copied through unchanged,
+	 * and a submitted row that would land on the same key is ignored.
+	 *
+	 * WooCommerce's `set_attributes()` nulls every current key that is not supplied again, then
+	 * deletes the terms of a nulled taxonomy. Supplying the variation attributes again is what
+	 * stops that from clearing the terms a variation is built from.
+	 *
+	 * @param \WC_Product        $product  Product to change; saved by the caller.
+	 * @param array<int, mixed>  $rows     Submitted rows.
+	 * @param array<int, string> $warnings Messages for rows that were not written.
+	 * @return true|\WP_Error
+	 */
+	private static function apply_attributes( \WC_Product $product, array $rows, array &$warnings ) {
+		self::remember_variation_attribute_meta( $product->get_id() );
+		$referenced = self::variation_attribute_keys( $product );
+		$existing   = array();
+		$protected  = array();
+		foreach ( $product->get_attributes() as $attribute ) {
+			if ( ! $attribute instanceof \WC_Product_Attribute ) {
+				continue;
+			}
+			$existing[] = array(
+				'key'       => sanitize_title( $attribute->get_name() ),
+				'name'      => $attribute->get_name(),
+				'variation' => $attribute->get_variation(),
+			);
+		}
+		$prepared = array();
+		$offset   = 0;
 		foreach ( array_slice( $rows, 0, self::MAX_ATTRIBUTES ) as $row ) {
 			if ( ! is_array( $row ) ) {
 				continue;
 			}
-			$name   = sanitize_text_field( (string) ( $row['name'] ?? '' ) );
+			$name = sanitize_text_field( (string) ( $row['name'] ?? '' ) );
+			if ( '' === $name || '' === sanitize_title( $name ) ) {
+				continue;
+			}
 			$values = array();
 			foreach ( is_array( $row['values'] ?? null ) ? $row['values'] : array() as $value ) {
 				$value = sanitize_text_field( (string) $value );
@@ -703,40 +811,174 @@ final class Welldosu_Connector_Products {
 					$values[] = $value;
 				}
 			}
-			if ( '' === $name || ! $values ) {
+			if ( ! $values ) {
+				continue;
+			}
+			$filter     = ! empty( $row['filter'] );
+			$taxonomy   = $filter ? self::predict_attribute_taxonomy( $name ) : '';
+			$prepared[] = array(
+				'index'    => $offset,
+				'name'     => $name,
+				'values'   => $values,
+				'filter'   => $filter,
+				'key'      => $filter ? $taxonomy : sanitize_title( $name ),
+				'taxonomy' => $taxonomy,
+			);
+			++$offset;
+		}
+		$plan = self::plan_attribute_merge( $existing, $prepared, $referenced );
+		$skip = array_fill_keys( $plan['skip'], true );
+		foreach ( $product->get_attributes() as $attribute ) {
+			if ( $attribute instanceof \WC_Product_Attribute && in_array( sanitize_title( $attribute->get_name() ), $plan['protect'], true ) ) {
+				$protected[ sanitize_title( $attribute->get_name() ) ] = $attribute;
+			}
+		}
+
+		$specs    = array();
+		$position = count( $protected );
+		foreach ( $prepared as $row ) {
+			if ( isset( $skip[ $row['index'] ] ) ) {
 				continue;
 			}
 			$attribute = new \WC_Product_Attribute();
 			$attribute->set_position( $position );
 			$attribute->set_visible( true );
 			$attribute->set_variation( false );
-			if ( ! empty( $row['filter'] ) ) {
-				$taxonomy = self::attribute_taxonomy( $name );
+			if ( $row['filter'] ) {
+				$taxonomy = self::attribute_taxonomy( $row['name'] );
 				if ( is_wp_error( $taxonomy ) ) {
-					return $taxonomy;
-				}
-				$terms = self::attribute_terms( $taxonomy['name'], $values );
-				if ( ! $terms ) {
+					if ( 'welldosu_attribute_cap' === $taxonomy->get_error_code() ) {
+						return $taxonomy;
+					}
+					$warnings[] = $taxonomy->get_error_message();
 					continue;
 				}
-				$key = $taxonomy['name'];
+				if ( isset( $protected[ $taxonomy['name'] ] ) || isset( $protected[ sanitize_title( $taxonomy['name'] ) ] ) ) {
+					continue;
+				}
+				$terms = self::attribute_terms( $taxonomy['name'], $row['values'] );
+				if ( ! $terms ) {
+					$warnings[] = sprintf(
+						/* translators: %s: attribute name. */
+						__( 'The attribute "%s" was not added because its values could not be saved.', 'well-done-suite-connector' ),
+						$row['name']
+					);
+					continue;
+				}
 				$attribute->set_id( $taxonomy['id'] );
 				$attribute->set_name( $taxonomy['name'] );
-				$attribute->set_options( $terms );
+				$attribute->set_options( array_values( array_map( 'absint', $terms ) ) );
+				$key = sanitize_title( $taxonomy['name'] );
 			} else {
-				$key = sanitize_title( $name );
+				$key = sanitize_title( $row['name'] );
+				if ( isset( $protected[ $key ] ) ) {
+					continue;
+				}
 				$attribute->set_id( 0 );
-				$attribute->set_name( $name );
-				$attribute->set_options( $values );
+				$attribute->set_name( $row['name'] );
+				$attribute->set_options( array_values( array_map( 'strval', $row['values'] ) ) );
 			}
-			if ( isset( $kept[ $key ] ) ) {
-				continue;
-			}
-			$kept[ $key ] = $attribute;
+			$specs[ $key ] = $attribute;
 			++$position;
 		}
-		$product->set_attributes( $kept );
+		// Protected attributes go last: set_attributes() keeps the last object for a shared key.
+		$product->set_attributes( array_merge( array_values( $specs ), array_values( $protected ) ) );
 		return true;
+	}
+
+	/**
+	 * Slugs of attributes child variations already store (`attribute_pa_size` → `pa_size`).
+	 *
+	 * @param \WC_Product $product Parent product.
+	 * @return array<int, string>
+	 */
+	private static function variation_attribute_keys( \WC_Product $product ): array {
+		if ( ! $product->is_type( 'variable' ) ) {
+			return array();
+		}
+		$keys = array();
+		foreach ( $product->get_children() as $child_id ) {
+			foreach ( get_post_meta( (int) $child_id ) as $meta_key => $values ) {
+				$meta_key = (string) $meta_key;
+				if ( 0 !== strpos( $meta_key, 'attribute_' ) ) {
+					continue;
+				}
+				$value = is_array( $values ) ? (string) ( $values[0] ?? '' ) : (string) $values;
+				if ( '' === $value ) {
+					continue;
+				}
+				$keys[] = substr( $meta_key, strlen( 'attribute_' ) );
+			}
+		}
+		return array_values( array_unique( $keys ) );
+	}
+
+	/**
+	 * Remember variation rows before they can be rewritten.
+	 *
+	 * @param int $product_id Parent product.
+	 */
+	private static function remember_variation_attribute_meta( int $product_id ): void {
+		self::$preserve_variation_meta    = array();
+		self::$preserve_variation_product = $product_id;
+		$raw                              = get_post_meta( $product_id, '_product_attributes', true );
+		if ( ! is_array( $raw ) ) {
+			return;
+		}
+		foreach ( $raw as $key => $row ) {
+			if ( is_array( $row ) && ! empty( $row['is_variation'] ) ) {
+				self::$preserve_variation_meta[ (string) $key ] = $row;
+			}
+		}
+	}
+
+	/**
+	 * Put variation attribute rows back if the save dropped them or cleared the variation flag.
+	 * Terms belonging to those taxonomies are not touched here; the attribute object that was
+	 * passed through `set_attributes()` writes them.
+	 *
+	 * @param int $product_id Parent product.
+	 */
+	private static function restore_variation_attribute_meta( int $product_id ): void {
+		if ( ! self::$preserve_variation_meta || self::$preserve_variation_product !== $product_id ) {
+			return;
+		}
+		$meta = get_post_meta( $product_id, '_product_attributes', true );
+		if ( ! is_array( $meta ) ) {
+			$meta = array();
+		}
+		$changed = false;
+		foreach ( self::$preserve_variation_meta as $key => $row ) {
+			$name = (string) ( $row['name'] ?? $key );
+			$slot = isset( $meta[ $key ] ) ? $key : sanitize_title( $name );
+			if ( ! isset( $meta[ $slot ] ) || empty( $meta[ $slot ]['is_variation'] ) ) {
+				$meta[ $key ] = $row;
+				if ( $slot !== $key && isset( $meta[ $slot ] ) && empty( $meta[ $slot ]['is_variation'] ) ) {
+					unset( $meta[ $slot ] );
+				}
+				$changed = true;
+			}
+		}
+		if ( $changed ) {
+			update_post_meta( $product_id, '_product_attributes', $meta );
+		}
+		self::$preserve_variation_meta    = array();
+		self::$preserve_variation_product = 0;
+	}
+
+	/**
+	 * The taxonomy name a filter attribute would use, before it is created.
+	 *
+	 * @param string $label Attribute label.
+	 * @return string
+	 */
+	private static function predict_attribute_taxonomy( string $label ): string {
+		$slug = wc_sanitize_taxonomy_name( $label );
+		$max  = function_exists( 'wc_get_attribute_slug_max_byte_length' ) ? (int) wc_get_attribute_slug_max_byte_length() : 28;
+		if ( strlen( $slug ) > $max ) {
+			$slug = substr( $slug, 0, $max );
+		}
+		return '' === $slug ? '' : wc_attribute_taxonomy_name( $slug );
 	}
 
 	/**
@@ -747,9 +989,24 @@ final class Welldosu_Connector_Products {
 	 * @return array{id: int, name: string}|\WP_Error
 	 */
 	private static function attribute_taxonomy( string $label ) {
-		$slug = substr( wc_sanitize_taxonomy_name( $label ), 0, 28 );
-		$id   = 0;
-		foreach ( wc_get_attribute_taxonomies() as $existing ) {
+		$slug = wc_sanitize_taxonomy_name( $label );
+		$max  = function_exists( 'wc_get_attribute_slug_max_byte_length' ) ? (int) wc_get_attribute_slug_max_byte_length() : 28;
+		if ( strlen( $slug ) > $max ) {
+			$slug = substr( $slug, 0, $max );
+		}
+		if ( '' === $slug ) {
+			return new \WP_Error(
+				'welldosu_attribute_slug',
+				/* translators: %s: attribute name. */
+				sprintf( __( 'The attribute "%s" has no usable name.', 'well-done-suite-connector' ), $label )
+			);
+		}
+		$id         = 0;
+		$taxonomies = wc_get_attribute_taxonomies();
+		foreach ( is_array( $taxonomies ) ? $taxonomies : array() as $existing ) {
+			if ( ! is_object( $existing ) ) {
+				continue;
+			}
 			if ( 0 === strcasecmp( (string) $existing->attribute_label, $label ) || (string) $existing->attribute_name === $slug ) {
 				$id    = (int) $existing->attribute_id;
 				$slug  = (string) $existing->attribute_name;
@@ -783,7 +1040,7 @@ final class Welldosu_Connector_Products {
 		self::$attribute_labels[ $taxonomy ] = $label;
 		if ( ! taxonomy_exists( $taxonomy ) ) {
 			// WooCommerce registers attribute taxonomies on init; one created in this request is not yet.
-			register_taxonomy(
+			$registered = register_taxonomy(
 				$taxonomy,
 				array( 'product' ),
 				array(
@@ -793,6 +1050,13 @@ final class Welldosu_Connector_Products {
 					'rewrite'      => false,
 				)
 			);
+			if ( is_wp_error( $registered ) || ! taxonomy_exists( $taxonomy ) ) {
+				return new \WP_Error(
+					'welldosu_attribute_taxonomy',
+					/* translators: %s: attribute name. */
+					sprintf( __( 'The attribute "%s" could not be registered.', 'well-done-suite-connector' ), $label )
+				);
+			}
 		}
 		return array(
 			'id'   => $id,
@@ -809,8 +1073,14 @@ final class Welldosu_Connector_Products {
 	 * @return array<int, int>
 	 */
 	private static function attribute_terms( string $taxonomy, array $values ): array {
+		if ( '' === $taxonomy || ! taxonomy_exists( $taxonomy ) ) {
+			return array();
+		}
 		$ids = array();
 		foreach ( $values as $value ) {
+			if ( ! is_string( $value ) || '' === $value ) {
+				continue;
+			}
 			$term = get_term_by( 'name', $value, $taxonomy );
 			if ( $term instanceof \WP_Term ) {
 				$ids[] = (int) $term->term_id;

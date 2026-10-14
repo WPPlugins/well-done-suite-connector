@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.1
+Stable tag: 0.6.2
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.2 =
+* Fix: saving a specification on a variable product no longer replaces the attributes its variations are built from, and no longer takes the site down when a SKU is already used by one of those variations. The rest of the update still saves, and the response lists anything that was left unchanged.
+
 = 0.6.1 =
 * Product updates from the console can now set cross-sells and upsells (by SKU), attributes — shared attributes for the ones shoppers filter by, product-only attributes for the rest of the specification — the SEO title and meta description, alt text on the product's images, and a bundle of products with a discount. Attributes that make variations are never changed.
 * The SEO title and description are kept in the connector’s own product fields, and also written to Yoast SEO, Rank Math or SEOPress when that plugin is active. Other plugins’ fields are never touched while they are inactive. With no SEO plugin active, the connector prints the title and description on the product page itself.
@@ -175,6 +178,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.2 =
+Fixes a critical error when the console saved specification attributes onto a variable product, and keeps the attributes that define its variations.
 
 = 0.6.1 =
 Lets the console write a product's cross-sells, upsells, specification and filter attributes, SEO title and description, image alt text and bundle. Your connection is kept.

@@ -2,6 +2,9 @@
 
 The current release is listed in readme.txt. This file keeps the full history.
 
+= 0.6.2 =
+* Fix: saving a specification on a variable product no longer replaces the attributes its variations are built from, and no longer takes the site down when a SKU is already used by one of those variations. The rest of the update still saves, and the response lists anything that was left unchanged.
+
 = 0.6.1 =
 * Product updates from the console can set cross-sells and upsells (by SKU), attributes — shared attributes for filters, product-only attributes for the rest of the specification — the SEO title and meta description, alt text on product images, and a bundle with a discount. Attributes that make variations are never changed.
 * The SEO title and description are kept in the connector’s own product fields, and also written to Yoast SEO, Rank Math or SEOPress when that plugin is active. With no SEO plugin active, the connector prints them on the product page.
