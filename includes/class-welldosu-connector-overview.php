@@ -162,6 +162,16 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.4', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'A cookie notice, set in the console under Settings → Privacy and shown here only once it is switched on there. Each answer goes to the business’s consent log as a random id, the purposes accepted and the words shown.', 'well-done-suite-connector' ); ?></li>
+						<li><?php esc_html_e( 'The console can publish a privacy & cookies notice page and set it as the privacy policy page. A page the connector did not create is never changed.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.3', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'When the console sends a specification to a variable product, the response names each attribute that was left unchanged because the product’s variations are built from it.', 'well-done-suite-connector' ); ?></li>
@@ -256,6 +266,10 @@ final class Welldosu_Connector_Overview {
 			array( 'GET /wds/v1/orders', __( 'WooCommerce orders: order and customer IDs, status, totals, payment-method label, billing name, company, email, country, city, postcode, line items, dates, customer note and tracking. Never card, bank or gateway data. Can be narrowed to one customer by user ID or billing email, for the customer portal.', 'well-done-suite-connector' ), $read ),
 			array( 'GET /wds/v1/orders/{id}', __( 'One order with the same fields and its order notes.', 'well-done-suite-connector' ), $read ),
 			array( 'PATCH /wds/v1/orders/{id}', __( 'Set an order to pending payment, on hold, processing, completed or cancelled through WooCommerce, which sends its usual customer emails; add an order note, emailed by WooCommerce when it is for the customer; record a tracking number and link. Never creates, refunds, reprices or deletes an order.', 'well-done-suite-connector' ), $write ),
+			array( 'GET /wds/v1/privacy', __( 'The cookie notice settings, which page is set as the privacy policy and whether it is published, and whether the theme has its own cookie notice.', 'well-done-suite-connector' ), $read ),
+			array( 'PUT /wds/v1/privacy/banner', __( 'Save the cookie notice settings: shown or not, where, its wording and button labels, and whether the theme’s own notice is switched off.', 'well-done-suite-connector' ), $write ),
+			array( 'POST /wds/v1/privacy/notice', __( 'Publish a privacy & cookies notice page and set it as the privacy policy page. A page this endpoint did not create is never changed; a new page is made instead.', 'well-done-suite-connector' ), $write ),
+			array( 'POST /welldosu/v1/consent', __( 'Cookie notice: a visitor’s answer (a random id and the purposes they accepted), passed on to Well Done Suite as a signed event. Only while the notice is switched on.', 'well-done-suite-connector' ), __( 'Public; accepts only a random id and a choice', 'well-done-suite-connector' ) ),
 			array( 'POST /wds/v1/pair', __( 'Store the tenant ID, a site-specific shared secret and the connecting administrator, only after checking an unused five-minute code that administrator created. The code is kept in this site’s database and removed when it is used or expires.', 'well-done-suite-connector' ), __( 'Single-use administrator code', 'well-done-suite-connector' ) ),
 			array( 'POST /welldosu/v1/portal/handoff', __( 'Customer portal: a two-minute token, signed by this site, with the signed-in customer’s user ID, email address and display name.', 'well-done-suite-connector' ), __( 'Signed-in customer on this site (cookie and REST nonce); portal switched on', 'well-done-suite-connector' ) ),
 			array( 'POST /welldosu/v1/portal/login', __( 'Customer portal sign-in form: WordPress’s own wp_signon().', 'well-done-suite-connector' ), __( 'REST nonce from this site; portal switched on', 'well-done-suite-connector' ) ),

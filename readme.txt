@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.3
+Stable tag: 0.6.4
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -56,7 +56,7 @@ This plugin connects to Well Done Suite, a hosted service operated by Well Done 
 * The login, display name, roles and a fixed list of permission flags of the administrator who approved the connection (no email address).
 * With WooCommerce active, the product catalogue (names, descriptions, SKUs, prices, stock, categories, tags, images with alt text, variations, attributes, cross-sells, upsells, bundles, SEO titles and descriptions, and addresses) and orders. Order data includes order and customer identifiers, status, totals, payment-method labels, billing name, company, email address, country, city and postcode, line items, dates, customer notes, order notes and tracking, but never payment card, bank-account or gateway credential data.
 
-The service can also create and update content, move content to the trash, create draft products, update product details, upload an image or PDF to the media library, and change an order's status, add an order note or record its tracking. A product image given as a web address outside the site is downloaded by WordPress into the media library, using WordPress's own safe download and image checks, and reused afterwards. An optional idempotency key lets the service safely retry a successful write for up to 24 hours.
+The service can also save the cookie notice settings and publish a privacy & cookies notice page (see Cookie notice below), create and update content, move content to the trash, create draft products, update product details, upload an image or PDF to the media library, and change an order's status, add an order note or record its tracking. A product image given as a web address outside the site is downloaded by WordPress into the media library, using WordPress's own safe download and image checks, and reused afterwards. An optional idempotency key lets the service safely retry a successful write for up to 24 hours.
 
 **Disconnecting.** When the administrator clicks Disconnect, the plugin sends the tenant identifier and a signed revocation request to `https://api.welldonesuite.com`, then deletes the local connection credentials.
 
@@ -65,6 +65,12 @@ The service can also create and update content, move content to the trash, creat
 * When such a page is shown, WordPress asks `https://api.welldonesuite.com/m/{tenant identifier}/{form name}/status` whether the form is switched on. Only the tenant identifier and the form name are sent. The answer is cached for five minutes.
 * The visitor's browser loads the form in an iframe from `https://api.welldonesuite.com/m/{tenant identifier}/{form name}`, together with the address of the page the form is on so the site owner can see where a submission came from. Like any web request, this sends the visitor's IP address and browser details to the service.
 * When the visitor sends the form, the answers they typed — which may include their name, email address, phone number, message, a chosen appointment time and a consent choice — are sent to Well Done Suite and stored for the site owner. The IP address is used, as a keyed hash, only to limit repeated submissions. The service emails the site owner and, if the site owner switched it on, sends the visitor a confirmation email.
+
+**Cookie notice.** Off by default. Only when the business switches it on in the console under Settings → Privacy:
+
+* The notice is shown to visitors who have not answered it yet. Their answer is kept in a `welldosu_consent` cookie in their own browser: a random identifier, the purposes they accepted and the time.
+* The visitor's browser sends that random identifier, the purposes they accepted and the path of the page to this site's `POST /wp-json/welldosu/v1/consent`. WordPress passes them on, with the wording the notice showed and the page address, to `https://api.welldonesuite.com/v1/connector/outbox` as a request signed with the shared secret, where they are kept in the business's consent log. No name, email address or IP address is sent.
+* The console can publish a privacy & cookies notice page written for the business and set it as the site's privacy policy page. A page the connector did not create is never changed.
 
 **Customer portal.** Off by default. Only when an administrator switches it on under Settings → Well Done Suite and the business switches it on in the console:
 
@@ -130,7 +136,7 @@ No. Assistance in the hosted console can propose a change, but this plugin only 
 
 = Does the plugin add anything to the public site? =
 
-Only where a site editor adds the `[welldosu_form]` shortcode, and on the WooCommerce My Account page when the customer portal is switched on. A shortcode page shows a Well Done Suite form in an iframe (see External services). Everywhere else the plugin adds nothing to the public site: no block, no tracking script and no other visitor-facing output. While a form is switched off, visitors see nothing and editors see a short note.
+Only where a site editor adds the `[welldosu_form]` shortcode, on the WooCommerce My Account page when the customer portal is switched on, and a cookie notice when the business switches it on in the console. A shortcode page shows a Well Done Suite form in an iframe (see External services). Everywhere else the plugin adds nothing to the public site: no block, no tracking script and no other visitor-facing output. The cookie notice records an answer; it does not load any tracking itself. While a form is switched off, visitors see nothing and editors see a short note.
 
 = How do I switch the customer portal on or off? =
 
@@ -161,6 +167,12 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.4 =
+* The cookie notice can be set in the console under Settings → Privacy and is shown on this site by the connector: its wording, buttons and position, and whether the theme's own notice is switched off. Each visitor's answer goes to the business's consent log with the words they were shown.
+* The console can publish a privacy & cookies notice page and set it as the privacy policy page. A page the connector did not make — your terms, say — is never overwritten; a new page is created.
+* New signed endpoints `GET /wds/v1/privacy`, `PUT /wds/v1/privacy/banner` and `POST /wds/v1/privacy/notice`, and the public `POST /welldosu/v1/consent`. All are listed on Settings → Well Done Suite — Overview.
+* Where the Well Done Suite plugin or the Well Done Suite Website plugin already shows a notice, the connector's stays off.
+
 = 0.6.3 =
 * Fix: when the console sends a specification to a variable product, the response now names each attribute that was left unchanged because the product's variations are built from it, so the console can show it. Attributes whose values already match are not reported.
 
@@ -181,6 +193,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.4 =
+Lets the console show a cookie notice on this site and publish a privacy notice page. Nothing changes on the site until the notice is switched on in the console. Your connection is kept.
 
 = 0.6.3 =
 Makes the console tell you which specification attributes were kept as they are on a variable product. Your connection is kept.

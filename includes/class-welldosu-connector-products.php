@@ -920,7 +920,8 @@ final class Welldosu_Connector_Products {
 			return array_map( 'strval', $attribute->get_options() );
 		}
 		$labels = array();
-		foreach ( $attribute->get_terms() ?: array() as $term ) {
+		$terms  = $attribute->get_terms();
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
 			$labels[] = (string) $term->name;
 		}
 		return $labels;
