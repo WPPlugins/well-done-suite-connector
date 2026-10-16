@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.2
+Stable tag: 0.6.3
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.3 =
+* Fix: when the console sends a specification to a variable product, the response now names each attribute that was left unchanged because the product's variations are built from it, so the console can show it. Attributes whose values already match are not reported.
+
 = 0.6.2 =
 * Fix: saving a specification on a variable product no longer replaces the attributes its variations are built from, and no longer takes the site down when a SKU is already used by one of those variations. The rest of the update still saves, and the response lists anything that was left unchanged.
 
@@ -178,6 +181,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.3 =
+Makes the console tell you which specification attributes were kept as they are on a variable product. Your connection is kept.
 
 = 0.6.2 =
 Fixes a critical error when the console saved specification attributes onto a variable product, and keeps the attributes that define its variations.

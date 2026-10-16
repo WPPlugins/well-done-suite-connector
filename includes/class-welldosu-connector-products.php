@@ -838,6 +838,14 @@ final class Welldosu_Connector_Products {
 		$position = count( $protected );
 		foreach ( $prepared as $row ) {
 			if ( isset( $skip[ $row['index'] ] ) ) {
+				$current = $protected[ $row['key'] ] ?? ( '' !== $row['taxonomy'] ? ( $protected[ sanitize_title( $row['taxonomy'] ) ] ?? null ) : null );
+				if ( ! $current instanceof \WC_Product_Attribute || ! self::same_attribute_values( $row['values'], self::attribute_value_labels( $current ) ) ) {
+					$warnings[] = sprintf(
+						/* translators: %s: attribute name. */
+						__( 'The attribute "%s" was left unchanged because this product\'s variations are built from it.', 'well-done-suite-connector' ),
+						$row['name']
+					);
+				}
 				continue;
 			}
 			$attribute = new \WC_Product_Attribute();
@@ -884,6 +892,38 @@ final class Welldosu_Connector_Products {
 		// Protected attributes go last: set_attributes() keeps the last object for a shared key.
 		$product->set_attributes( array_merge( array_values( $specs ), array_values( $protected ) ) );
 		return true;
+	}
+
+	/**
+	 * Whether a submitted value list says the same as the one the shop holds, ignoring order and case.
+	 *
+	 * @param array<int, string> $submitted Values from the console.
+	 * @param array<int, string> $current   Values on the product now.
+	 */
+	public static function same_attribute_values( array $submitted, array $current ): bool {
+		$normalise = static function ( array $values ): array {
+			$values = array_values( array_unique( array_map( static fn( $value ) => strtolower( trim( (string) $value ) ), $values ) ) );
+			sort( $values );
+			return $values;
+		};
+		return $normalise( $submitted ) === $normalise( $current );
+	}
+
+	/**
+	 * The value labels of a product attribute, as the console would send them.
+	 *
+	 * @param \WC_Product_Attribute $attribute Attribute on the product.
+	 * @return array<int, string>
+	 */
+	private static function attribute_value_labels( \WC_Product_Attribute $attribute ): array {
+		if ( ! $attribute->is_taxonomy() ) {
+			return array_map( 'strval', $attribute->get_options() );
+		}
+		$labels = array();
+		foreach ( $attribute->get_terms() ?: array() as $term ) {
+			$labels[] = (string) $term->name;
+		}
+		return $labels;
 	}
 
 	/**

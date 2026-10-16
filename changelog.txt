@@ -2,6 +2,9 @@
 
 The current release is listed in readme.txt. This file keeps the full history.
 
+= 0.6.3 =
+* Fix: when the console sends a specification to a variable product, the response now names each attribute that was left unchanged because the product's variations are built from it, so the console can show it. Attributes whose values already match are not reported.
+
 = 0.6.2 =
 * Fix: saving a specification on a variable product no longer replaces the attributes its variations are built from, and no longer takes the site down when a SKU is already used by one of those variations. The rest of the update still saves, and the response lists anything that was left unchanged.
 

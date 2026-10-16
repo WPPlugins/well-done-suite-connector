@@ -162,6 +162,15 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.3', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'When the console sends a specification to a variable product, the response names each attribute that was left unchanged because the product’s variations are built from it.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.2', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'Saving a specification on a variable product leaves the attributes its variations are built from exactly as they are, including attributes a variation uses even when they are not marked as variation attributes. A duplicate SKU no longer stops the update with a critical error; that field is left unchanged and the response says so.', 'well-done-suite-connector' ); ?></li>
