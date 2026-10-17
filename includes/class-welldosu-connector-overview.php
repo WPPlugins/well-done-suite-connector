@@ -162,6 +162,15 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.4.1', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'Saving the cookie notice or publishing the privacy notice page clears the site’s page cache, so visitors see the change straight away.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.4', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'A cookie notice, set in the console under Settings → Privacy and shown here only once it is switched on there. Each answer goes to the business’s consent log as a random id, the purposes accepted and the words shown.', 'well-done-suite-connector' ); ?></li>

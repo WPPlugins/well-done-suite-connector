@@ -174,6 +174,7 @@ final class Welldosu_Connector_Privacy {
 			// The plugin drawing the notice here reads its own option, with the same keys.
 			update_option( 'well_done_suite_consent_banner', $settings, false );
 		}
+		self::purge_page_caches();
 		$response = new \WP_REST_Response( self::state(), 200 );
 		Welldosu_Connector_Rest::save_idempotency( $request, $response );
 		return $response;
@@ -252,9 +253,32 @@ final class Welldosu_Connector_Privacy {
 		update_post_meta( (int) $result, '_welldosu_privacy_notice', '1' );
 		update_option( 'wp_page_for_privacy_policy', (int) $result );
 		clean_post_cache( (int) $result );
+		self::purge_page_caches();
 		$response = new \WP_REST_Response( self::state(), 200 );
 		Welldosu_Connector_Rest::save_idempotency( $request, $response );
 		return $response;
+	}
+
+	/**
+	 * Clear full-page caches, so visitors see the notice and the privacy link as soon as they change.
+	 *
+	 * The notice is printed into every page, and a page cache would keep serving pages from before
+	 * the change. Each call is that cache plugin's own public purge, and does nothing without it.
+	 */
+	private static function purge_page_caches(): void {
+		do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own purge hook.
+		if ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain();
+		}
+		if ( function_exists( 'w3tc_flush_all' ) ) {
+			w3tc_flush_all();
+		}
+		if ( function_exists( 'wp_cache_clear_cache' ) ) {
+			wp_cache_clear_cache();
+		}
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+		}
 	}
 
 	/**

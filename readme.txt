@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.4
+Stable tag: 0.6.4.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -167,6 +167,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.4.1 =
+* Fix: saving the cookie notice in the console, or publishing the privacy notice page, now clears the site's page cache (LiteSpeed Cache, WP Rocket, W3 Total Cache, WP Super Cache or SiteGround Optimizer), so visitors see the change straight away instead of the page from before it.
+
 = 0.6.4 =
 * The cookie notice can be set in the console under Settings → Privacy and is shown on this site by the connector: its wording, buttons and position, and whether the theme's own notice is switched off. Each visitor's answer goes to the business's consent log with the words they were shown.
 * The console can publish a privacy & cookies notice page and set it as the privacy policy page. A page the connector did not make — your terms, say — is never overwritten; a new page is created.
@@ -193,6 +196,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.4.1 =
+The cookie notice and privacy page show to visitors as soon as they are saved, even behind a page cache. Your connection is kept.
 
 = 0.6.4 =
 Lets the console show a cookie notice on this site and publish a privacy notice page. Nothing changes on the site until the notice is switched on in the console. Your connection is kept.
