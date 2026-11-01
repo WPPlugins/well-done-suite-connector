@@ -2,6 +2,10 @@
 
 The current release is listed in readme.txt. This file keeps the full history.
 
+= 0.6.5 =
+* Google Analytics 4 tag: set the measurement ID in the console and the connector adds Google's tag to this site. When the connector's cookie notice asks about analytics, the tag waits until the visitor accepts. If Site Kit, MonsterInsights or ExactMetrics already adds a Google tag, nothing is added, so no visit is counted twice.
+* New signed endpoint `GET` and `PUT /wds/v1/analytics/tag`, listed on Settings → Well Done Suite — Overview.
+
 = 0.6.4.1 =
 * Fix: saving the cookie notice in the console, or publishing the privacy notice page, now clears the site's page cache (LiteSpeed Cache, WP Rocket, W3 Total Cache, WP Super Cache or SiteGround Optimizer), so visitors see the change straight away instead of the page from before it.
 

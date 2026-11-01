@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.4.1
+Stable tag: 0.6.5
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -79,7 +79,14 @@ The service can also save the cookie notice settings and publish a privacy & coo
 * Support requests and replies the customer writes in the portal, and a quote they accept there, are sent to Well Done Suite and kept for the site owner.
 * Customers who are not signed in see a sign-in form that posts to this site's `POST /wp-json/welldosu/v1/portal/login` (WordPress's `wp_signon()`), and, when WooCommerce allows registration on My Account, a registration form that posts to `POST /wp-json/welldosu/v1/portal/register` (WooCommerce's `wc_create_new_customer()`). Neither sends anything to Well Done Suite; passwords never leave WordPress.
 
-The plugin loads no remote scripts or stylesheets into WordPress. Its only front-end files are its own `assets/css/mechanism.css` and `assets/js/mechanism-frame.js`, which fits the form frame to the height the form reports, and — only on My Account with the customer portal switched on — `assets/portal/portal.js` and `assets/portal/portal.css`.
+**Google Analytics 4 tag.** Off by default. Only when the business enters its GA4 measurement ID in the console and switches the tag on:
+
+* The connector's own `assets/analytics/analytics.js` loads Google's tag, `https://www.googletagmanager.com/gtag/js?id={measurement ID}`, in the visitor's browser. Google then receives the pages visited and the usual browser details, including the visitor's IP address, and sets its analytics cookies. This data goes to the business's own Google Analytics property, not to Well Done Suite.
+* When the connector's cookie notice is switched on and lists analytics, nothing is loaded until the visitor accepts analytics.
+* If Site Kit by Google, MonsterInsights or ExactMetrics already adds a Google tag, the connector adds nothing.
+* Google's [Terms of Service](https://policies.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy) apply.
+
+Apart from Google's tag described above, which loads only while the business has switched it on, the plugin loads no remote scripts or stylesheets into WordPress. Its only front-end files are its own `assets/css/mechanism.css` and `assets/js/mechanism-frame.js`, which fits the form frame to the height the form reports, `assets/analytics/analytics.js` while the tag is on, and — only on My Account with the customer portal switched on — `assets/portal/portal.js` and `assets/portal/portal.css`.
 
 The service never receives WordPress passwords or password hashes, other users' details, payment card or bank-account data, private keys, gateway credentials or WordPress options other than those listed above.
 
@@ -167,6 +174,10 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.5 =
+* Google Analytics 4 tag: set the measurement ID in the console and the connector adds Google's tag to this site. When the connector's cookie notice asks about analytics, the tag waits until the visitor accepts. If Site Kit, MonsterInsights or ExactMetrics already adds a Google tag, nothing is added, so no visit is counted twice.
+* New signed endpoint `GET` and `PUT /wds/v1/analytics/tag`, listed on Settings → Well Done Suite — Overview.
+
 = 0.6.4.1 =
 * Fix: saving the cookie notice in the console, or publishing the privacy notice page, now clears the site's page cache (LiteSpeed Cache, WP Rocket, W3 Total Cache, WP Super Cache or SiteGround Optimizer), so visitors see the change straight away instead of the page from before it.
 
@@ -196,6 +207,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.5 =
+Lets the console put your Google Analytics 4 tag on this site. Nothing changes until the tag is switched on in the console. Your connection is kept.
 
 = 0.6.4.1 =
 The cookie notice and privacy page show to visitors as soon as they are saved, even behind a page cache. Your connection is kept.

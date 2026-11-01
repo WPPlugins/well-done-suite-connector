@@ -23,6 +23,8 @@ function welldosu_remove_options(): void {
 	delete_option( 'welldosu_activated' );
 	delete_option( 'welldosu_version' );
 	delete_option( 'welldosu_portal_enabled' );
+	delete_option( 'welldosu_analytics_tag' );
+	delete_option( 'welldosu_consent_banner' );
 	delete_transient( 'welldosu_portal_config' );
 
 	// Short-lived replay rows and pairing codes are internal connector state and contain no customer data.

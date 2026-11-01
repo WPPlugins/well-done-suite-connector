@@ -162,6 +162,15 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.5', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'The console can put your Google Analytics 4 tag on this site. It waits for the visitor’s answer when the cookie notice asks about analytics, and is not added when another plugin already adds a Google tag.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.4.1', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'Saving the cookie notice or publishing the privacy notice page clears the site’s page cache, so visitors see the change straight away.', 'well-done-suite-connector' ); ?></li>
@@ -278,6 +287,8 @@ final class Welldosu_Connector_Overview {
 			array( 'GET /wds/v1/privacy', __( 'The cookie notice settings, which page is set as the privacy policy and whether it is published, and whether the theme has its own cookie notice.', 'well-done-suite-connector' ), $read ),
 			array( 'PUT /wds/v1/privacy/banner', __( 'Save the cookie notice settings: shown or not, where, its wording and button labels, and whether the theme’s own notice is switched off.', 'well-done-suite-connector' ), $write ),
 			array( 'POST /wds/v1/privacy/notice', __( 'Publish a privacy & cookies notice page and set it as the privacy policy page. A page this endpoint did not create is never changed; a new page is made instead.', 'well-done-suite-connector' ), $write ),
+			array( 'GET /wds/v1/analytics/tag', __( 'The Google Analytics 4 measurement ID set from the console, whether the tag is on, and whether another plugin already adds a Google tag.', 'well-done-suite-connector' ), $read ),
+			array( 'PUT /wds/v1/analytics/tag', __( 'Save the GA4 measurement ID and switch the tag on or off. Nothing else is changed.', 'well-done-suite-connector' ), $write ),
 			array( 'POST /welldosu/v1/consent', __( 'Cookie notice: a visitor’s answer (a random id and the purposes they accepted), passed on to Well Done Suite as a signed event. Only while the notice is switched on.', 'well-done-suite-connector' ), __( 'Public; accepts only a random id and a choice', 'well-done-suite-connector' ) ),
 			array( 'POST /wds/v1/pair', __( 'Store the tenant ID, a site-specific shared secret and the connecting administrator, only after checking an unused five-minute code that administrator created. The code is kept in this site’s database and removed when it is used or expires.', 'well-done-suite-connector' ), __( 'Single-use administrator code', 'well-done-suite-connector' ) ),
 			array( 'POST /welldosu/v1/portal/handoff', __( 'Customer portal: a two-minute token, signed by this site, with the signed-in customer’s user ID, email address and display name.', 'well-done-suite-connector' ), __( 'Signed-in customer on this site (cookie and REST nonce); portal switched on', 'well-done-suite-connector' ) ),

@@ -29,7 +29,7 @@ final class Welldosu_Connector_Privacy {
 	public const OPTION = 'welldosu_consent_banner';
 
 	/** The visitor's own record of their answer: a random id, what they granted, when. */
-	private const COOKIE = 'welldosu_consent';
+	public const COOKIE = 'welldosu_consent';
 
 	/** Where answers go in the console. */
 	private const OUTBOX_PATH = '/v1/connector/outbox';
@@ -265,7 +265,7 @@ final class Welldosu_Connector_Privacy {
 	 * The notice is printed into every page, and a page cache would keep serving pages from before
 	 * the change. Each call is that cache plugin's own public purge, and does nothing without it.
 	 */
-	private static function purge_page_caches(): void {
+	public static function purge_page_caches(): void {
 		do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own purge hook.
 		if ( function_exists( 'rocket_clean_domain' ) ) {
 			rocket_clean_domain();

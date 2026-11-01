@@ -442,6 +442,9 @@ final class Welldosu_Connector_Content {
 			'thumbnail_id' => self::nullable_int( get_post_thumbnail_id( $post->ID ) ),
 			'parent_id'    => $post->post_parent > 0 ? $post->post_parent : null,
 			'menu_order'   => (int) $post->menu_order,
+			// Whether the post has a password, never the password itself: the console imports such posts as private.
+			'has_password' => ! empty( $post->post_password ),
+			'date_gmt'     => $post->post_date_gmt,
 		);
 	}
 
