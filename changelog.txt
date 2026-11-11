@@ -2,6 +2,12 @@
 
 The current release is listed in readme.txt. This file keeps the full history.
 
+= 0.6.6 =
+* The customer portal is one choice of two under Settings → Well Done Suite: the Well Done Suite customer portal (customers open it at its own address, and My Account stays as it is and gets a link to it), or your own customer portal, connected to Well Done Suite (My Account shows the portal). The plugin tells the service which you chose with its signed `connector-config` request (the new `choice` argument), so there is no second switch in the console. A site that had the portal switched on keeps it, as the second choice.
+* The signed hand-off to the portal says `verified: true` only when this site can prove the customer reads the mailbox of their email address: they set their password through the link WordPress or WooCommerce e-mailed to it (`after_password_reset`, `woocommerce_customer_reset_password`), recorded as the user meta `welldosu_verified_email`, which counts only while it equals the account's current address and is removed when the address changes. Otherwise the portal asks the customer a quick question before it shows anything. The `welldosu_portal_email_verified` filter lets a shop assert it another way.
+* The portal on My Account is rebuilt with the current design and shows the quick question first for a customer whose address is not verified.
+* Uninstalling removes the new option and the `welldosu_verified_email` user meta.
+
 = 0.6.5 =
 * Google Analytics 4 tag: set the measurement ID in the console and the connector adds Google's tag to this site. When the connector's cookie notice asks about analytics, the tag waits until the visitor accepts. If Site Kit, MonsterInsights or ExactMetrics already adds a Google tag, nothing is added, so no visit is counted twice.
 * New signed endpoint `GET` and `PUT /wds/v1/analytics/tag`, listed on Settings → Well Done Suite — Overview.

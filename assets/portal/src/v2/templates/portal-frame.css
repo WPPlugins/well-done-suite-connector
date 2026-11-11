@@ -1,0 +1,76 @@
+/*
+ * The customer portal's screens: what the v2 kit (v2.css, ui.css) does not already say.
+ * No cards, no pills, no uppercase labels: sentences, rows and one black button.
+ */
+.wds-portal-v2 { min-height: 100vh; }
+.wds-portal-v2 .v2-portal { gap: 20px; }
+.wds-portal-v2 .v2-portal > section { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.wds-portal-v2 .v2-portal > .v2-btn, .wds-portal-v2 .v2-portal > section > .v2-btn { align-self: flex-start; }
+.wds-portal-v2 .v2-portal > .v2-btn-big, .wds-portal-v2 .v2-portal > .v2-btn-phone { align-self: stretch; }
+.wds-portal-v2 .v2-btn-big { width: 100%; height: 46px; font-size: 15px; }
+.wds-portal-v2 .v2-portal > section .v2-btn-big { margin-top: 16px; }
+.wds-portal-v2 .v2-field { font: 600 15px/22px var(--v2-font); color: var(--v2-ink); }
+.wds-portal-v2 .v2-btn:disabled { opacity: 0.45; cursor: default; }
+.wds-portal-v2 .v2-btn:disabled:active { transform: none; }
+.wds-portal-v2 button, .wds-portal-v2 a { text-transform: none; letter-spacing: normal; }
+.wds-portal-v2 h1, .wds-portal-v2 h2 { text-transform: none; }
+
+/* The business: its logo, or its letter on its colour. */
+.v2-portal-logo { height: 32px; max-width: 144px; width: auto; object-fit: contain; flex: none; }
+.v2-portal-me { margin-left: auto; width: 36px; height: 36px; border-radius: 18px; background: var(--v2-paper); color: var(--v2-text); font: 600 12px var(--v2-font); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px var(--v2-ring); flex: none; }
+.v2-portal-bar span.is-phone { margin-left: auto; font: 400 13px/16px var(--v2-mono); color: var(--v2-muted); }
+.v2-portal .v2-back { color: var(--v2-link); font-weight: 500; gap: 8px; }
+.v2-portal .v2-back svg { flex: none; }
+.v2-portal .v2-back .v2-portal-mark { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
+
+/* Rows. The icon belongs to a wide screen; a phone leaves it out, as the boards do. */
+.v2-portal-icon { width: 36px; height: 36px; border-radius: 18px; background: var(--v2-paper); color: var(--v2-text); box-shadow: inset 0 0 0 1px var(--v2-ring); align-items: center; justify-content: center; flex: none; }
+.v2-portal-row > span.v2-portal-icon:first-child { display: none; flex: none; flex-direction: row; gap: 0; }
+.v2-portal-row > span.v2-avatar:first-child { flex: none; flex-direction: row; gap: 0; }
+.v2-portal-row > span:not(.v2-portal-icon):not(.v2-avatar):not(.v2-mono) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v2-portal-row .is-soon { color: var(--v2-soon); }
+.v2-portal-row .is-none { color: var(--v2-faint); }
+.v2-portal-order { display: flex; flex-direction: column; gap: 4px; }
+.v2-journey { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+/* The count sits beside its label, as on the boards. */
+.wds-portal-v2 .v2-section { justify-content: flex-start; gap: 6px; }
+.wds-portal-v2 .v2-section .v2-count { margin-left: 0; }
+
+/* An order's progress: the labelled row of ticks on a wide screen, a short row of ticks on a phone. */
+.v2-portal-ticks { display: none; align-items: center; gap: 1px; padding-left: 0; font: 400 13px/18px var(--v2-font); color: var(--v2-meta); }
+.v2-portal-ticks svg { width: 11px; height: 14px; flex: none; }
+.v2-portal-ticks span { margin-left: 8px; }
+@media (min-width: 860px) {
+  .v2-portal-row > span.v2-portal-icon:first-child { display: inline-flex; }
+  .wds-portal-v2 .v2-portal { max-width: 744px; padding-top: 40px; }
+}
+@media (max-width: 859px) {
+  .v2-journey { display: none; }
+  .v2-portal-ticks { display: flex; }
+}
+
+/* Words with a link inside, notes, the one thing that went wrong. */
+.v2-portal-link { color: var(--v2-link); font-weight: 500; text-decoration: none; background: none; border: 0; padding: 0; font-family: inherit; font-size: inherit; line-height: inherit; cursor: pointer; }
+.v2-portal-link:hover { color: var(--v2-link-hover); text-decoration: underline; text-decoration-color: var(--v2-link-underline); text-underline-offset: 3px; }
+.v2-portal-preview { margin: 0; font: 400 13px/18px var(--v2-font); color: var(--v2-soon); }
+.v2-portal .is-error { color: var(--v2-late); }
+.v2-portal-centre { text-align: center; }
+.v2-portal-powered { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--v2-faint); }
+.v2-portal-powered span { color: var(--v2-muted); font-weight: 500; }
+.v2-portal-powered svg { flex: none; }
+.wds-v2[data-theme="dark"] .v2-portal-powered svg { filter: invert(1); }
+
+/* Approved: the big button turns blue, with the tick. */
+.v2-btn-done, .v2-btn-done:disabled { background: var(--v2-blue); color: #FFFFFF; opacity: 1; }
+.v2-btn-done svg { width: 11px; height: 14px; }
+
+/* Forms and conversations. */
+.v2-portal-form { display: flex; flex-direction: column; gap: 16px; }
+.v2-portal-form textarea { min-height: 120px; resize: vertical; }
+.v2-portal-check { display: flex; align-items: center; gap: 8px; font: 400 14px/20px var(--v2-font); color: var(--v2-text); }
+.v2-portal-thread { display: flex; flex-direction: column; gap: 20px; }
+.v2-portal-msg { display: flex; flex-direction: column; gap: 2px; max-width: 88%; }
+.v2-portal-msg.is-you { align-self: flex-end; }
+.v2-portal-msg b { font: 500 14px/20px var(--v2-font); color: var(--v2-ink); }
+.v2-portal-msg b .v2-mono { font-size: 12px; font-weight: 400; color: var(--v2-meta); }
+.v2-portal-msg .v2-sentence { font-size: 15px; line-height: 24px; white-space: pre-wrap; }

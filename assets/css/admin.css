@@ -298,3 +298,31 @@
 }
 .welldosu-legal a { color: var(--wd-link); text-decoration: none; }
 .welldosu-legal a:hover { text-decoration: underline; }
+
+/* ── Customer portal choice ──────────────────────────────────── */
+.welldosu-choice { border: 0; margin: 0 0 14px; padding: 0; }
+.welldosu-choice-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 12px 0;
+	cursor: pointer;
+}
+.welldosu-choice-option + .welldosu-choice-option { border-top: 1px solid var(--wd-line-soft); }
+.welldosu-choice-option input { margin-top: 3px; }
+.welldosu-choice-option strong { display: block; color: var(--wd-text); }
+.welldosu-choice-help { display: block; margin-top: 2px; color: var(--wd-text-3); line-height: 1.5; }
+.welldosu-choice-state { margin: 0 0 10px; }
+.welldosu-btn-quiet {
+	background: none;
+	border: 0;
+	margin-left: 14px;
+	padding: 0;
+	font-family: var(--wd-font);
+	font-size: 13px;
+	color: var(--wd-text-3);
+	text-decoration: underline;
+	cursor: pointer;
+}
+.welldosu-btn-quiet:hover,
+.welldosu-btn-quiet:focus-visible { color: var(--wd-text); }

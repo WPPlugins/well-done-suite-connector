@@ -285,20 +285,12 @@ final class Welldosu_Connector_Pairing {
 				<div class="welldosu-notice welldosu-notice--positive" role="status">
 					<p><?php esc_html_e( 'This site is now connected to Well Done Suite.', 'well-done-suite-connector' ); ?></p>
 				</div>
-			<?php elseif ( 'portal_on' === $notice || 'portal_off' === $notice ) : ?>
-				<div class="welldosu-notice welldosu-notice--positive" role="status">
-					<p>
-						<?php
-						'portal_on' === $notice
-							? esc_html_e( 'Saved. My Account shows the customer portal once it is also switched on in the console.', 'well-done-suite-connector' )
-							: esc_html_e( 'Saved. My Account shows the standard WooCommerce account page.', 'well-done-suite-connector' );
-						?>
-					</p>
-				</div>
 			<?php elseif ( 'error' === $notice || 'paired' === $notice ) : ?>
 				<div class="welldosu-notice welldosu-notice--error" role="alert">
 					<p><?php esc_html_e( 'Connection failed. Please try again.', 'well-done-suite-connector' ); ?></p>
 				</div>
+			<?php else : ?>
+				<?php Welldosu_Connector_Portal::render_notice( $notice ); ?>
 			<?php endif; ?>
 
 			<div class="welldosu-card">

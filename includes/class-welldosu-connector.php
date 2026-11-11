@@ -115,6 +115,9 @@ final class Welldosu_Connector {
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'wds_sig_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		wp_unschedule_hook( 'wds_connector_delete_replay_key' );
 
+		// 0.6.6: the portal switch became a choice of two. A site that had it on keeps it, as "own".
+		Welldosu_Connector_Portal::migrate_choice();
+
 		update_option( self::OPTION_VERSION, WELLDOSU_VERSION );
 	}
 }

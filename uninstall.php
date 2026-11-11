@@ -23,6 +23,7 @@ function welldosu_remove_options(): void {
 	delete_option( 'welldosu_activated' );
 	delete_option( 'welldosu_version' );
 	delete_option( 'welldosu_portal_enabled' );
+	delete_option( 'welldosu_portal_choice' );
 	delete_option( 'welldosu_analytics_tag' );
 	delete_option( 'welldosu_consent_banner' );
 	delete_transient( 'welldosu_portal_config' );
@@ -42,6 +43,9 @@ function welldosu_remove_options(): void {
 			)
 		);
 	}
+
+	// The proof of a customer's e-mail address that the customer portal's hand-off uses (one row per customer).
+	delete_metadata( 'user', 0, 'welldosu_verified_email', '', true );
 
 	wp_unschedule_hook( 'welldosu_delete_replay_key' );
 	wp_unschedule_hook( 'welldosu_delete_pair_code' );

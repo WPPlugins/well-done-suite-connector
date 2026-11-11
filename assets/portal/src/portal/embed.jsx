@@ -4,13 +4,18 @@
  * Built into wds-connector/assets/portal/ and shipped with the plugin, never loaded from elsewhere.
  * WordPress owns sign-in, registration and passwords: a signed-in shop customer is handed to the
  * portal with a short-lived token the plugin signs (fetched over the plugin's REST route, so it never
- * sits in cached HTML). Settings come from `window.welldosuPortal`, printed by the plugin.
+ * sits in cached HTML). The portal then calls the API cross-origin with the bearer it gets back, which
+ * lives in memory for as long as the page does: this build has no cookie and writes nothing to storage.
+ * Settings come from `window.welldosuPortal`, printed by the plugin.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Button } from '../v2/ui/Button.jsx';
+import { Field } from '../v2/ui/Field.jsx';
+import { PortalNotice } from '../v2/templates/PortalEntry.jsx';
 import { createPortalClient } from './client.js';
-import { PortalCard, PortalView } from './PortalApp.jsx';
-import '../wds/client-portal.css';
+import { brandOf } from './model.js';
+import { PortalView } from './PortalApp.jsx';
 import './portal.css';
 
 async function wpRest(cfg, route, body) {
@@ -32,7 +37,7 @@ async function wpRest(cfg, route, body) {
 
 function WpSignIn({ cfg }) {
   const config = cfg.config;
-  const accent = config.brand?.accent || '#0667CD';
+  const brand = brandOf(config);
   const [tab, setTab] = useState('login');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -42,7 +47,7 @@ function WpSignIn({ cfg }) {
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
 
-  const submit = async event => {
+  const submit = async (event) => {
     event.preventDefault();
     setBusy(true); setError('');
     try {
@@ -58,38 +63,36 @@ function WpSignIn({ cfg }) {
     finally { setBusy(false); }
   };
 
-  if (done) return <PortalCard config={config} title={config.name} line={done}/>;
+  if (done) return <PortalNotice brand={brand} title={brand.name} line={done} powered={config.powered_by !== false && !config.white_label}/>;
   return (
-    <PortalCard config={config} title={config.name} line="Sign in to see your orders, quotes, invoices and messages.">
+    <PortalNotice brand={brand} title={brand.name} line="Sign in to see your orders, quotes, invoices and messages." powered={config.powered_by !== false && !config.white_label}>
       {cfg.canRegister ? (
-        <div className="wds-cp-entry-tabs" role="tablist">
-          <button type="button" role="tab" className={tab === 'login' ? 'is-on' : ''} onClick={() => setTab('login')}>Sign in</button>
-          <button type="button" role="tab" className={tab === 'register' ? 'is-on' : ''} onClick={() => setTab('register')}>Create account</button>
-        </div>
+        <p className="v2-sentence">
+          <Button kind={tab === 'login' ? 'secondary' : 'text'} onClick={() => setTab('login')}>Sign in</Button>
+          <Button kind={tab === 'register' ? 'secondary' : 'text'} onClick={() => setTab('register')}>Create account</Button>
+        </p>
       ) : null}
-      <form onSubmit={submit}>
+      <form className="v2-portal-form" onSubmit={submit}>
         {tab === 'login' ? (
           <>
-            <label>E-mail or username<input autoComplete="username" required value={username} onChange={e => setUsername(e.target.value)}/></label>
-            <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)}/></label>
-            <label className="wds-portal-check"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}/> Keep me signed in</label>
+            <Field label="E-mail or username"><input autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)}/></Field>
+            <Field label="Password"><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)}/></Field>
+            <label className="v2-portal-check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}/> Keep me signed in</label>
           </>
         ) : (
           <>
-            <label>E-mail<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)}/></label>
-            {!cfg.generatePassword ? <label>Password<input type="password" autoComplete="new-password" required value={password} onChange={e => setPassword(e.target.value)}/></label> : null}
+            <Field label="E-mail"><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)}/></Field>
+            {!cfg.generatePassword ? <Field label="Password"><input type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)}/></Field> : null}
           </>
         )}
-        {error ? <p className="wds-cp-err">{error}</p> : null}
-        <button type="submit" className="wds-cp-entry-cta" style={{ background: accent }} disabled={busy}>
-          {busy ? 'One moment…' : tab === 'login' ? 'Sign in' : 'Create account'}
-        </button>
+        {error ? <p className="v2-sentence is-error" role="alert">{error}</p> : null}
+        <Button big disabled={busy} onClick={submit}>{busy ? 'One moment…' : tab === 'login' ? 'Sign in' : 'Create account'}</Button>
       </form>
-      {tab === 'login' && cfg.lostPasswordUrl ? <p className="note"><a href={cfg.lostPasswordUrl}>Forgot your password?</a></p> : null}
-      {tab === 'register' && cfg.generatePassword ? <p className="note">We e-mail you a link to set your password.</p> : null}
+      {tab === 'login' && cfg.lostPasswordUrl ? <p className="v2-row-meta"><a className="v2-portal-link" href={cfg.lostPasswordUrl}>Forgot your password?</a></p> : null}
+      {tab === 'register' && cfg.generatePassword ? <p className="v2-row-meta">We e-mail you a link to set your password.</p> : null}
       {/* WooCommerce's own registration privacy text, already sanitised by the plugin (wp_kses_post). */}
-      {tab === 'register' && cfg.privacyNote ? <p className="note" dangerouslySetInnerHTML={{ __html: cfg.privacyNote }}/> : null}
-    </PortalCard>
+      {tab === 'register' && cfg.privacyNote ? <p className="v2-row-meta" dangerouslySetInnerHTML={{ __html: cfg.privacyNote }}/> : null}
+    </PortalNotice>
   );
 }
 
@@ -101,8 +104,8 @@ function ShopPortal({ cfg }) {
     setState({ phase: 'loading' });
     try {
       const { token } = await wpRest(cfg, 'handoff');
-      const client = createPortalClient({ apiBase: cfg.apiBase, tenantId: cfg.tenantId });
-      client.adopt(await client.handoff(token), 'none');
+      const client = createPortalClient({ base: cfg.apiBase, tenantId: cfg.tenantId });
+      client.adopt(await client.handoff(token));
       setState({ phase: 'portal', client });
     } catch (err) {
       setState({ phase: 'error', message: err.message });
@@ -111,21 +114,24 @@ function ShopPortal({ cfg }) {
 
   useEffect(() => { void boot(); }, [boot]);
 
+  const brand = brandOf(cfg.config);
   if (state.phase === 'signin') return <WpSignIn cfg={cfg}/>;
-  if (state.phase === 'loading') return <div className="wds-portal-loading" aria-busy="true"/>;
+  if (state.phase === 'loading') return <div className="wds-v2 wds-portal-v2" aria-busy="true"/>;
   if (state.phase === 'error') {
     return (
-      <PortalCard config={cfg.config} title={cfg.config.name} line={`Your account could not be loaded just now. ${state.message}`}>
-        {cfg.classicUrl ? <p className="note"><a href={cfg.classicUrl}>Open the standard account page</a></p> : null}
-        {cfg.logoutUrl ? <p className="note"><a href={cfg.logoutUrl}>Sign out</a></p> : null}
-      </PortalCard>
+      <PortalNotice brand={brand} title={brand.name} line={`Your account could not be loaded just now. ${state.message}`} powered={false}>
+        {cfg.classicUrl ? <p className="v2-row-meta"><a className="v2-portal-link" href={cfg.classicUrl}>Open the standard account page</a></p> : null}
+        {cfg.logoutUrl ? <p className="v2-row-meta"><a className="v2-portal-link" href={cfg.logoutUrl}>Sign out</a></p> : null}
+      </PortalNotice>
     );
   }
   return (
     <PortalView
       config={cfg.config}
       client={state.client}
+      mode="embed"
       links={Array.isArray(cfg.links) ? cfg.links : []}
+      classicUrl={typeof cfg.classicUrl === 'string' ? cfg.classicUrl : ''}
       signOut={cfg.logoutUrl ? () => { window.location.href = cfg.logoutUrl; } : undefined}
       onSessionLost={boot}
     />

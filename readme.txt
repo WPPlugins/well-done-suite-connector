@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.5
+Stable tag: 0.6.6
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -21,7 +21,7 @@ Well Done Suite is a hosted console a business runs its day from: enquiries, quo
 * **Shop orders.** See WooCommerce orders next to the orders kept in the console and move them along: change the status, add order notes and record tracking. WooCommerce sends its usual customer emails.
 * **Media.** Add images and PDF files to the media library.
 * **Forms.** Place enquiry forms, bookings, reservations and quote calculators built in the console on any page with the `[welldosu_form slug="…"]` shortcode.
-* **Customer portal.** Optional and off by default. The WooCommerce My Account page shows a customer's shop orders next to the quotes, invoices, support requests and bookings the business keeps in the console. Sign-in, registration and passwords stay in WordPress.
+* **Customer portal.** Optional and off by default. Choose the Well Done Suite customer portal, which My Account links to, or your own My Account page connected to Well Done Suite, which shows a customer's shop orders next to the quotes, invoices, support requests and bookings the business keeps in the console. Sign-in, registration and passwords stay in WordPress.
 
 = What it never does =
 
@@ -37,7 +37,7 @@ Every change is checked against the WordPress permissions of the administrator w
 
 = Two screens under Settings =
 
-* **Well Done Suite** connects or disconnects the site and switches the customer portal on or off.
+* **Well Done Suite** connects or disconnects the site and chooses how your customers get the customer portal.
 * **Well Done Suite — Overview** lists every REST endpoint, the data it returns and how it is protected.
 
 Nothing is sent anywhere until an administrator clicks **Connect to Well Done Suite**.
@@ -72,10 +72,10 @@ The service can also save the cookie notice settings and publish a privacy & coo
 * The visitor's browser sends that random identifier, the purposes they accepted and the path of the page to this site's `POST /wp-json/welldosu/v1/consent`. WordPress passes them on, with the wording the notice showed and the page address, to `https://api.welldonesuite.com/v1/connector/outbox` as a request signed with the shared secret, where they are kept in the business's consent log. No name, email address or IP address is sent.
 * The console can publish a privacy & cookies notice page written for the business and set it as the site's privacy policy page. A page the connector did not create is never changed.
 
-**Customer portal.** Off by default. Only when an administrator switches it on under Settings → Well Done Suite and the business switches it on in the console:
+**Customer portal.** Off by default. Only when an administrator chooses one of the two options under Settings → Well Done Suite (the Well Done Suite customer portal, or their own My Account page connected to Well Done Suite) and the business has the portal switched on in the console:
 
-* WordPress asks `https://api.welldonesuite.com/v1/p/{tenant identifier}/connector-config` for the portal design and whether the portal is switched on. This signed request sends the My Account page address, the plugin version and whether WooCommerce and the portal are switched on here. The answer is cached for five minutes.
-* When a signed-in customer opens My Account, their browser asks this site's `POST /wp-json/welldosu/v1/portal/handoff` for a token signed with the shared secret. It contains the tenant identifier, the customer's WordPress user ID, email address and display name, and expires after two minutes; the service accepts it once. The browser exchanges it at `https://api.welldonesuite.com/v1/p/{tenant identifier}/auth/wp-handoff` for a portal session and then loads that customer's own records — shop orders (read from this site through the signed orders endpoint, narrowed to that customer), quotes, invoices, support requests and bookings — from `https://api.welldonesuite.com/v1/p/…`. Like any web request this sends the customer's IP address and browser details.
+* WordPress asks `https://api.welldonesuite.com/v1/p/{tenant identifier}/connector-config` for the portal design, the address of the hosted portal and whether the portal is switched on. This signed request sends the My Account page address, the plugin version, whether WooCommerce is active and which of the two options was chosen. The answer is cached for five minutes. With the first option, My Account gets a menu item and one sentence linking to the hosted portal; nothing else is sent or changed.
+* When a signed-in customer opens My Account with the second option, their browser asks this site's `POST /wp-json/welldosu/v1/portal/handoff` for a token signed with the shared secret. It contains the tenant identifier, the customer's WordPress user ID, email address and display name, and whether this site can prove the customer reads that mailbox (they set their password through the link e-mailed to that address), and expires after two minutes; the service accepts it once. When this site cannot prove it, the portal asks the customer a quick question before it shows anything. The browser exchanges it at `https://api.welldonesuite.com/v1/p/{tenant identifier}/auth/wp-handoff` for a portal session and then loads that customer's own records — shop orders (read from this site through the signed orders endpoint, narrowed to that customer), quotes, invoices, support requests and bookings — from `https://api.welldonesuite.com/v1/p/…`. Like any web request this sends the customer's IP address and browser details.
 * Support requests and replies the customer writes in the portal, and a quote they accept there, are sent to Well Done Suite and kept for the site owner.
 * Customers who are not signed in see a sign-in form that posts to this site's `POST /wp-json/welldosu/v1/portal/login` (WordPress's `wp_signon()`), and, when WooCommerce allows registration on My Account, a registration form that posts to `POST /wp-json/welldosu/v1/portal/register` (WooCommerce's `wc_create_new_customer()`). Neither sends anything to Well Done Suite; passwords never leave WordPress.
 
@@ -147,7 +147,7 @@ Only where a site editor adds the `[welldosu_form]` shortcode, on the WooCommerc
 
 = How do I switch the customer portal on or off? =
 
-Under Settings → Well Done Suite, use **Use the customer portal on My Account**, and switch it on for the shop in the console under Customer portal → Where the portal runs. While either is off — or if the service cannot be reached — My Account shows the standard WooCommerce page. Adding `?welldosu_classic=1` to the My Account address always shows the standard page.
+Under Settings → Well Done Suite, choose **The Well Done Suite customer portal** (customers open it at its own address, and My Account gets a link to it) or **My own customer portal, connected to Well Done Suite** (My Account shows the portal), then Save. **Use the standard account page** switches it off. While the portal is off in the console, or if the service cannot be reached, My Account shows the standard WooCommerce page. Adding `?welldosu_classic=1` to the My Account address always shows the standard page.
 
 = Connecting says "Connection request expired". What now? =
 
@@ -165,7 +165,7 @@ Each site in a network can be connected separately. Network-wide connection is n
 
 1. Settings → Well Done Suite before the site is connected.
 2. Approving the connection in Well Done Suite.
-3. The connected site, with the optional customer portal switch.
+3. The connected site, with the choice of customer portal.
 4. Settings → Well Done Suite — Overview: every endpoint, the data it returns and how it is protected.
 
 == Credits ==
@@ -173,6 +173,12 @@ Each site in a network can be connected separately. Network-wide connection is n
 The settings screens use the Onest typeface, © 2021 The Onest Project Authors, licensed under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
 
 == Changelog ==
+
+= 0.6.6 =
+* The customer portal is one choice of two under Settings → Well Done Suite: the Well Done Suite customer portal (customers open it at its own address, and My Account stays as it is and gets a link to it), or your own customer portal, connected to Well Done Suite (My Account shows the portal). The plugin tells the service which you chose, so there is no second switch in the console. A site that had the portal switched on keeps it, as the second choice.
+* The signed hand-off to the portal says a customer's email address is verified only when this site can prove it: the customer set their password through the link WordPress or WooCommerce e-mailed to it, and the address has not changed since. Otherwise the portal asks the customer a quick question before it shows anything. A shop can assert verification another way with the `welldosu_portal_email_verified` filter.
+* The portal on My Account is rebuilt with the current design and shows the quick question first for a customer whose address is not verified.
+* The Google Analytics 4 tag now tells Google when a visitor accepts or withdraws analytics in the cookie notice. Before, when another Google tag on the site (Google Ads, say) started with consent refused, visits counted after Accept never reached the reports.
 
 = 0.6.5 =
 * Google Analytics 4 tag: set the measurement ID in the console and the connector adds Google's tag to this site. When the connector's cookie notice asks about analytics, the tag waits until the visitor accepts. If Site Kit, MonsterInsights or ExactMetrics already adds a Google tag, nothing is added, so no visit is counted twice.
@@ -207,6 +213,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.6 =
+The customer portal becomes one choice of two on Settings → Well Done Suite, and customers whose email this site cannot prove get a quick question first. The Google Analytics 4 tag now counts visitors who accept analytics. Your connection is kept.
 
 = 0.6.5 =
 Lets the console put your Google Analytics 4 tag on this site. Nothing changes until the tag is switched on in the console. Your connection is kept.

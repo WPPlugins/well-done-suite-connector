@@ -15,6 +15,19 @@
 	}
 	var loaded = false;
 
+	function gtag() {
+		window.dataLayer = window.dataLayer || [];
+		window.gtag      = window.gtag || function () {
+			window.dataLayer.push( arguments ); };
+		window.gtag.apply( window, arguments );
+	}
+
+	// Another tag on the page (Google Ads, say) may already have set consent to denied; GA4 then
+	// sends only cookieless pings that never reach reports. Tell Google what the visitor chose.
+	function consent( allowed ) {
+		gtag( 'consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' } );
+	}
+
 	function accepted() {
 		var match = document.cookie.match( new RegExp( '(^|;\\s*)' + ( config.cookie || 'welldosu_consent' ) + '=([^;]*)' ) );
 		if ( ! match ) {
@@ -32,12 +45,12 @@
 		if ( loaded ) {
 			return;
 		}
-		loaded           = true;
-		window.dataLayer = window.dataLayer || [];
-		window.gtag      = window.gtag || function () {
-			window.dataLayer.push( arguments ); };
-		window.gtag( 'js', new Date() );
-		window.gtag( 'config', config.id );
+		loaded = true;
+		if ( config.consent ) {
+			consent( true );
+		}
+		gtag( 'js', new Date() );
+		gtag( 'config', config.id );
 		var script   = document.createElement( 'script' );
 		script.async = true;
 		script.src   = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent( config.id );
@@ -61,7 +74,9 @@
 			var allowed = Array.isArray( granted ) && granted.indexOf( 'analytics' ) !== -1;
 			// Google's own switch: a tag already loaded stops sending when the visitor withdraws analytics.
 			window[ 'ga-disable-' + config.id ] = ! allowed;
-			if ( allowed ) {
+			if ( loaded ) {
+				consent( allowed );
+			} else if ( allowed ) {
 				load();
 			}
 		}
