@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.6
+Stable tag: 0.6.7
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -54,7 +54,7 @@ This plugin connects to Well Done Suite, a hosted service operated by Well Done 
 * Content from public, REST-enabled post types: title, body, excerpt, status, author ID, dates and address, including drafts and private or trashed items when a signed request asks for them.
 * The site name, tagline, address, language, time zone, date and time format and first day of the week.
 * The login, display name, roles and a fixed list of permission flags of the administrator who approved the connection (no email address).
-* With WooCommerce active, the product catalogue (names, descriptions, SKUs, prices, stock, categories, tags, images with alt text, variations, attributes, cross-sells, upsells, bundles, SEO titles and descriptions, and addresses) and orders. Order data includes order and customer identifiers, status, totals, payment-method labels, billing name, company, email address, country, city and postcode, line items, dates, customer notes, order notes and tracking, but never payment card, bank-account or gateway credential data.
+* With WooCommerce active, the product catalogue (names, descriptions, SKUs, prices, stock, categories, tags, images with alt text, variations, attributes, cross-sells, upsells, bundles, SEO titles and descriptions, and addresses) and orders. Order data includes order and customer identifiers, status, totals, payment-method labels, billing and delivery name, company, address, phone number and email address, the delivery method the customer chose, line items, dates, customer notes, order notes and tracking, but never payment card, bank-account or gateway credential data.
 
 The service can also save the cookie notice settings and publish a privacy & cookies notice page (see Cookie notice below), create and update content, move content to the trash, create draft products, update product details, upload an image or PDF to the media library, and change an order's status, add an order note or record its tracking. A product image given as a web address outside the site is downloaded by WordPress into the media library, using WordPress's own safe download and image checks, and reused afterwards. An optional idempotency key lets the service safely retry a successful write for up to 24 hours.
 
@@ -174,6 +174,10 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.7 =
+* Fix: the console now gets each shop order's delivery address and the delivery method the customer chose and paid for, so the packer can see where it goes and book that courier. Before, it saw only the billing town and postcode and no delivery method.
+* Fix: an order note about tracking is added only when the tracking actually changes. Packing an order without a courier no longer adds a "Tracking removed" note to an order that never had tracking.
+
 = 0.6.6 =
 * The customer portal is one choice of two under Settings → Well Done Suite: the Well Done Suite customer portal (customers open it at its own address, and My Account stays as it is and gets a link to it), or your own customer portal, connected to Well Done Suite (My Account shows the portal). The plugin tells the service which you chose, so there is no second switch in the console. A site that had the portal switched on keeps it, as the second choice.
 * The signed hand-off to the portal says a customer's email address is verified only when this site can prove it: the customer set their password through the link WordPress or WooCommerce e-mailed to it, and the address has not changed since. Otherwise the portal asks the customer a quick question before it shows anything. A shop can assert verification another way with the `welldosu_portal_email_verified` filter.
@@ -213,6 +217,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.7 =
+The console sees where each shop order goes and how the customer chose to have it sent. Your connection is kept.
 
 = 0.6.6 =
 The customer portal becomes one choice of two on Settings → Well Done Suite, and customers whose email this site cannot prove get a quick question first. The Google Analytics 4 tag now counts visitors who accept analytics. Your connection is kept.

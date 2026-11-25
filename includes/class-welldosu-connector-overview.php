@@ -27,7 +27,7 @@ final class Welldosu_Connector_Overview {
 	/** Add suggested text to the WordPress privacy-policy guide. */
 	public static function add_privacy_policy_content(): void {
 		$paragraphs = array(
-			__( 'When an administrator connects this site to Well Done Suite, the Well Done Suite service can read: posts, pages and other public content, including drafts and private or trashed items; the site name, tagline, address, language, time zone, date and time format and first day of the week; the name, login and roles of the administrator who connected the site; and, when WooCommerce is active, the product catalogue and orders. Order data includes order and customer identifiers, totals, payment-method labels, billing name, company, email address, country, city and postcode, line items, customer notes, order notes and tracking.', 'well-done-suite-connector' ),
+			__( 'When an administrator connects this site to Well Done Suite, the Well Done Suite service can read: posts, pages and other public content, including drafts and private or trashed items; the site name, tagline, address, language, time zone, date and time format and first day of the week; the name, login and roles of the administrator who connected the site; and, when WooCommerce is active, the product catalogue and orders. Order data includes order and customer identifiers, totals, payment-method labels, billing and delivery name, company, address, phone number and email address, the delivery method chosen, line items, customer notes, order notes and tracking.', 'well-done-suite-connector' ),
 			__( 'The service can also create and update content, move content to the trash, create draft products, update product details, add images or PDF files to the media library, and change an order’s status, add order notes and record its tracking. Every change is checked against the WordPress permissions of the administrator who connected the site.', 'well-done-suite-connector' ),
 			__( 'Pages that contain a Well Done Suite form shortcode show the form in a frame loaded from api.welldonesuite.com. The visitor’s browser sends its IP address and browser details to that service, and the answers a visitor submits — such as name, email address, phone number, message, a chosen appointment time and a consent choice — are stored by Well Done Suite for the site owner.', 'well-done-suite-connector' ),
 			__( 'If the customer portal is shown on the My Account page, a signed-in customer who opens it is identified to Well Done Suite by their WordPress user ID, email address and display name, in a token signed by this site that expires after two minutes. The token also says whether this site could prove the customer reads that mailbox, which it records as the email address the customer set their password through the link e-mailed to; when it cannot, the portal asks the customer a quick question before it shows anything. Their browser then loads their own orders, quotes, invoices, support requests and bookings from api.welldonesuite.com, sending its IP address and browser details like any web request. Messages and support requests the customer writes in the portal are stored by Well Done Suite for the site owner. Sign-in, registration and passwords stay in WordPress.', 'well-done-suite-connector' ),
@@ -162,6 +162,16 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.7', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'The console now gets each shop order’s delivery address, phone number and the delivery method the customer chose, so the packer can book the courier they paid for.', 'well-done-suite-connector' ); ?></li>
+						<li><?php esc_html_e( 'A tracking note is added to an order only when its tracking actually changes.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.6', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'The customer portal is now one choice of two under Settings → Well Done Suite: the Well Done Suite customer portal, or your own My Account page connected to Well Done Suite. There is no second switch in the console. A site that had the portal on keeps it, as the second choice.', 'well-done-suite-connector' ); ?></li>
@@ -291,7 +301,7 @@ final class Welldosu_Connector_Overview {
 			array( 'GET /wds/v1/products/{id}', __( 'One product with the same fields.', 'well-done-suite-connector' ), $read ),
 			array( 'POST /wds/v1/products', __( 'Create a draft simple product, or a hidden virtual product that stands for a service sold through quotes and bookings.', 'well-done-suite-connector' ), $write ),
 			array( 'PATCH /wds/v1/products/{id}', __( 'Update a product’s name, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundle, SEO title and description, and listed variations. An image given as a web address is copied into the media library once. Never deletes a product or a variation.', 'well-done-suite-connector' ), $write ),
-			array( 'GET /wds/v1/orders', __( 'WooCommerce orders: order and customer IDs, status, totals, payment-method label, billing name, company, email, country, city, postcode, line items, dates, customer note and tracking. Never card, bank or gateway data. Can be narrowed to one customer by user ID or billing email, for the customer portal.', 'well-done-suite-connector' ), $read ),
+			array( 'GET /wds/v1/orders', __( 'WooCommerce orders: order and customer IDs, status, totals, payment-method label, billing and delivery name, company, address, phone, email, delivery method, line items, dates, customer note and tracking. Never card, bank or gateway data. Can be narrowed to one customer by user ID or billing email, for the customer portal.', 'well-done-suite-connector' ), $read ),
 			array( 'GET /wds/v1/orders/{id}', __( 'One order with the same fields and its order notes.', 'well-done-suite-connector' ), $read ),
 			array( 'PATCH /wds/v1/orders/{id}', __( 'Set an order to pending payment, on hold, processing, completed or cancelled through WooCommerce, which sends its usual customer emails; add an order note, emailed by WooCommerce when it is for the customer; record a tracking number and link. Never creates, refunds, reprices or deletes an order.', 'well-done-suite-connector' ), $write ),
 			array( 'GET /wds/v1/privacy', __( 'The cookie notice settings, which page is set as the privacy policy and whether it is published, and whether the theme has its own cookie notice.', 'well-done-suite-connector' ), $read ),

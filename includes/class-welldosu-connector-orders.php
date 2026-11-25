@@ -257,12 +257,18 @@ final class Welldosu_Connector_Orders {
 		}
 		$author = array_key_exists( 'author', $json ) ? sanitize_text_field( (string) $json['author'] ) : '';
 
-		$tracking = array_key_exists( 'tracking_number', $json );
-		if ( $tracking ) {
-			$number = mb_substr( sanitize_text_field( (string) $json['tracking_number'] ), 0, 80 );
-			$url    = esc_url_raw( (string) ( $json['tracking_url'] ?? '' ), array( 'http', 'https' ) );
-			$order->update_meta_data( self::META_TRACKING_NUMBER, $number );
-			$order->update_meta_data( self::META_TRACKING_URL, $url );
+		// Tracking is noted only when it changes: an empty number on an order that never had one
+		// is not a removal, and the same number sent again says nothing new.
+		$tracking = false;
+		if ( array_key_exists( 'tracking_number', $json ) ) {
+			$number   = mb_substr( sanitize_text_field( (string) $json['tracking_number'] ), 0, 80 );
+			$url      = esc_url_raw( (string) ( $json['tracking_url'] ?? '' ), array( 'http', 'https' ) );
+			$tracking = (string) $order->get_meta( self::META_TRACKING_NUMBER ) !== $number
+				|| (string) $order->get_meta( self::META_TRACKING_URL ) !== $url;
+			if ( $tracking ) {
+				$order->update_meta_data( self::META_TRACKING_NUMBER, $number );
+				$order->update_meta_data( self::META_TRACKING_URL, $url );
+			}
 		}
 
 		if ( null !== $status && $status !== $order->get_status() ) {
@@ -365,6 +371,18 @@ final class Welldosu_Connector_Orders {
 			}
 		}
 
+		// How the buyer chose to have it sent, so the packer books the courier they paid for.
+		$shipping_lines = array();
+		foreach ( $order->get_items( 'shipping' ) as $line ) {
+			if ( $line instanceof \WC_Order_Item_Shipping ) {
+				$shipping_lines[] = array(
+					'method_id'    => $line->get_method_id(),
+					'method_title' => $line->get_method_title(),
+					'total'        => $line->get_total(),
+				);
+			}
+		}
+
 		$data = array(
 			'id'                   => $order->get_id(),
 			'status'               => $order->get_status(),
@@ -382,10 +400,28 @@ final class Welldosu_Connector_Orders {
 				'first_name' => $order->get_billing_first_name(),
 				'last_name'  => $order->get_billing_last_name(),
 				'company'    => $order->get_billing_company(),
+				'address_1'  => $order->get_billing_address_1(),
+				'address_2'  => $order->get_billing_address_2(),
 				'country'    => $order->get_billing_country(),
+				'state'      => $order->get_billing_state(),
 				'city'       => $order->get_billing_city(),
 				'postcode'   => $order->get_billing_postcode(),
+				'phone'      => $order->get_billing_phone(),
 			),
+			'shipping'             => array(
+				'first_name' => $order->get_shipping_first_name(),
+				'last_name'  => $order->get_shipping_last_name(),
+				'company'    => $order->get_shipping_company(),
+				'address_1'  => $order->get_shipping_address_1(),
+				'address_2'  => $order->get_shipping_address_2(),
+				'country'    => $order->get_shipping_country(),
+				'state'      => $order->get_shipping_state(),
+				'city'       => $order->get_shipping_city(),
+				'postcode'   => $order->get_shipping_postcode(),
+				'phone'      => $order->get_shipping_phone(),
+			),
+			'shipping_method'      => $order->get_shipping_method(),
+			'shipping_lines'       => $shipping_lines,
 			'items'                => $items,
 			'item_count'           => $order->get_item_count(),
 			'date_created'         => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d H:i:s' ) : null,
