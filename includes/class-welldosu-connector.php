@@ -61,6 +61,7 @@ final class Welldosu_Connector {
 		Welldosu_Connector_Media::register_routes();
 		Welldosu_Connector_Products::register_routes();
 		Welldosu_Connector_Orders::register_routes();
+		Welldosu_Connector_Terms::register_routes();
 		// Pairing route is registered by Welldosu_Connector_Pairing::register() via rest_api_init.
 	}
 

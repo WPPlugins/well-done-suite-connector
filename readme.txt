@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.7
+Stable tag: 0.6.8
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -174,6 +174,11 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.8 =
+* A product category or tag renamed in the console is renamed in WooCommerce too, and keeps its address (slug), description and parent category. Before, the console's products moved to a new category with the new name and the old one stayed behind, empty.
+* A category or tag deleted in the console is deleted in WooCommerce too. Its products keep everything else. WooCommerce's default category is never deleted.
+* New signed endpoints `PATCH` and `DELETE /wds/v1/terms/{taxonomy}` (product categories and tags only), listed on Settings → Well Done Suite — Overview. The capabilities reply says `product_terms: true`.
+
 = 0.6.7 =
 * Fix: the console now gets each shop order's delivery address and the delivery method the customer chose and paid for, so the packer can see where it goes and book that courier. Before, it saw only the billing town and postcode and no delivery method.
 * Fix: an order note about tracking is added only when the tracking actually changes. Packing an order without a courier no longer adds a "Tracking removed" note to an order that never had tracking.
@@ -217,6 +222,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.8 =
+Categories and tags renamed or deleted in the console change in WooCommerce too, instead of leaving empty ones behind. Your connection is kept.
 
 = 0.6.7 =
 The console sees where each shop order goes and how the customer chose to have it sent. Your connection is kept.

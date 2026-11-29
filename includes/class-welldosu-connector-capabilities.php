@@ -62,6 +62,7 @@ final class Welldosu_Connector_Capabilities {
 					'services'        => null !== $woo_version,
 					'orders'          => null !== $woo_version,
 					'order_updates'   => null !== $woo_version,
+					'product_terms'   => null !== $woo_version,
 					'forms'           => true,
 					'privacy'         => true,
 					'analytics_tag'   => true,

@@ -162,6 +162,16 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.8', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'A product category or tag renamed in the console is renamed here too, and keeps its address, description and place among the categories. Before, a new category was made and the old one stayed behind, empty.', 'well-done-suite-connector' ); ?></li>
+						<li><?php esc_html_e( 'A category or tag deleted in the console is deleted here too, instead of staying behind with no products.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.7', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'The console now gets each shop order’s delivery address, phone number and the delivery method the customer chose, so the packer can book the courier they paid for.', 'well-done-suite-connector' ); ?></li>
@@ -301,6 +311,8 @@ final class Welldosu_Connector_Overview {
 			array( 'GET /wds/v1/products/{id}', __( 'One product with the same fields.', 'well-done-suite-connector' ), $read ),
 			array( 'POST /wds/v1/products', __( 'Create a draft simple product, or a hidden virtual product that stands for a service sold through quotes and bookings.', 'well-done-suite-connector' ), $write ),
 			array( 'PATCH /wds/v1/products/{id}', __( 'Update a product’s name, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundle, SEO title and description, and listed variations. An image given as a web address is copied into the media library once. Never deletes a product or a variation.', 'well-done-suite-connector' ), $write ),
+			array( 'PATCH /wds/v1/terms/{taxonomy}', __( 'Rename a product category or tag, or change its address, description or parent category, when it changes in the console. A rename keeps the category’s address unless the console sends a new one.', 'well-done-suite-connector' ), $write ),
+			array( 'DELETE /wds/v1/terms/{taxonomy}', __( 'Delete a product category or tag deleted in the console. Its products keep everything else. WooCommerce’s default category is never deleted.', 'well-done-suite-connector' ), $write ),
 			array( 'GET /wds/v1/orders', __( 'WooCommerce orders: order and customer IDs, status, totals, payment-method label, billing and delivery name, company, address, phone, email, delivery method, line items, dates, customer note and tracking. Never card, bank or gateway data. Can be narrowed to one customer by user ID or billing email, for the customer portal.', 'well-done-suite-connector' ), $read ),
 			array( 'GET /wds/v1/orders/{id}', __( 'One order with the same fields and its order notes.', 'well-done-suite-connector' ), $read ),
 			array( 'PATCH /wds/v1/orders/{id}', __( 'Set an order to pending payment, on hold, processing, completed or cancelled through WooCommerce, which sends its usual customer emails; add an order note, emailed by WooCommerce when it is for the customer; record a tracking number and link. Never creates, refunds, reprices or deletes an order.', 'well-done-suite-connector' ), $write ),
