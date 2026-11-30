@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.8
+Stable tag: 0.6.9
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,7 +18,7 @@ Well Done Suite is a hosted console a business runs its day from: enquiries, quo
 
 * **Pages and posts.** Read posts, pages and other public content types, create and update them, and move them to the trash.
 * **WooCommerce catalogue.** Read products and variations, create draft products — including hidden virtual products that stand for services sold through quotes and bookings — and update names, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundles and the SEO title and description.
-* **Shop orders.** See WooCommerce orders next to the orders kept in the console and move them along: change the status, add order notes and record tracking. WooCommerce sends its usual customer emails.
+* **Shop orders.** See WooCommerce orders next to the orders kept in the console and move them along: change the status, add order notes and record tracking. WooCommerce sends its usual customer emails. An order taken in the console, such as a trade-counter sale, can come to the shop as a WooCommerce order with the console's order and invoice numbers, and is marked paid on both sides when it is paid on either.
 * **Media.** Add images and PDF files to the media library.
 * **Forms.** Place enquiry forms, bookings, reservations and quote calculators built in the console on any page with the `[welldosu_form slug="…"]` shortcode.
 * **Customer portal.** Optional and off by default. Choose the Well Done Suite customer portal, which My Account links to, or your own My Account page connected to Well Done Suite, which shows a customer's shop orders next to the quotes, invoices, support requests and bookings the business keeps in the console. Sign-in, registration and passwords stay in WordPress.
@@ -30,7 +30,7 @@ The connector answers a fixed set of REST endpoints and nothing else. It never:
 * creates, reads or changes other WordPress users;
 * changes WordPress settings;
 * installs, activates or updates plugins or themes, or downloads and runs code;
-* creates, refunds, reprices or deletes orders;
+* refunds, reprices or deletes orders, or creates any order other than the shop's copy of one taken in the console;
 * deletes anything permanently. Content can only go to the trash, and products and variations are never deleted.
 
 Every change is checked against the WordPress permissions of the administrator who approved the connection. The connector does not log in as that administrator or anyone else. New content is attributed to them; existing content keeps its author.
@@ -54,9 +54,9 @@ This plugin connects to Well Done Suite, a hosted service operated by Well Done 
 * Content from public, REST-enabled post types: title, body, excerpt, status, author ID, dates and address, including drafts and private or trashed items when a signed request asks for them.
 * The site name, tagline, address, language, time zone, date and time format and first day of the week.
 * The login, display name, roles and a fixed list of permission flags of the administrator who approved the connection (no email address).
-* With WooCommerce active, the product catalogue (names, descriptions, SKUs, prices, stock, categories, tags, images with alt text, variations, attributes, cross-sells, upsells, bundles, SEO titles and descriptions, and addresses) and orders. Order data includes order and customer identifiers, status, totals, payment-method labels, billing and delivery name, company, address, phone number and email address, the delivery method the customer chose, line items, dates, customer notes, order notes and tracking, but never payment card, bank-account or gateway credential data.
+* With WooCommerce active, the product catalogue (names, descriptions, SKUs, prices, stock, categories, tags, images with alt text, variations, attributes, cross-sells, upsells, bundles, SEO titles and descriptions, and addresses) and orders. Order data includes order and customer identifiers, status, totals, payment-method labels, billing and delivery name, company, address, phone number and email address, the delivery method the customer chose, line items, dates (including the date paid), customer notes, order notes and tracking, and for an order taken in the console its Well Done Suite order and invoice numbers, but never payment card, bank-account or gateway credential data.
 
-The service can also save the cookie notice settings and publish a privacy & cookies notice page (see Cookie notice below), create and update content, move content to the trash, create draft products, update product details, upload an image or PDF to the media library, and change an order's status, add an order note or record its tracking. A product image given as a web address outside the site is downloaded by WordPress into the media library, using WordPress's own safe download and image checks, and reused afterwards. An optional idempotency key lets the service safely retry a successful write for up to 24 hours.
+The service can also save the cookie notice settings and publish a privacy & cookies notice page (see Cookie notice below), create and update content, move content to the trash, create draft products, update product details, upload an image or PDF to the media library, make the shop's copy of an order taken in the console, and change an order's status, mark it paid, add an order note or record its tracking. A product image given as a web address outside the site is downloaded by WordPress into the media library, using WordPress's own safe download and image checks, and reused afterwards. An optional idempotency key lets the service safely retry a successful write for up to 24 hours.
 
 **Disconnecting.** When the administrator clicks Disconnect, the plugin sends the tenant identifier and a signed revocation request to `https://api.welldonesuite.com`, then deletes the local connection credentials.
 
@@ -135,7 +135,9 @@ Yes. It can create and update posts, pages and other public, REST-enabled conten
 
 It can create draft products and update existing products and their listed variations: name, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundles and the SEO title and description. Publishing needs the administrator to be allowed to publish products. It never deletes products or variations.
 
-For orders it can set the status to pending payment, on hold, processing, completed or cancelled, add an order note and record a tracking number and link. Status changes go through WooCommerce, so its customer emails and stock changes happen as they do in wp-admin; a note for the customer is emailed by WooCommerce. Each change needs the administrator to be allowed to edit shop orders. It never creates, refunds, reprices or deletes orders, and refunded or failed orders stay as the payment provider left them.
+For orders it can set the status to pending payment, on hold, processing, completed or cancelled, add an order note and record a tracking number and link. Status changes go through WooCommerce, so its customer emails and stock changes happen as they do in wp-admin; a note for the customer is emailed by WooCommerce. Each change needs the administrator to be allowed to edit shop orders. It never refunds, reprices or deletes orders, and refunded or failed orders stay as the payment provider left them.
+
+It can also make the shop's copy of an order taken in the console, such as a trade-counter sale, and mark it paid when it is paid in the console. Such an order has the console's prices and total and its order and invoice numbers; its stock is marked as already reduced, because the console counted it, so WooCommerce never reduces, restores or adjusts stock for it, and WooCommerce sends no e-mail about it. The same console order sent twice makes one order.
 
 = Does the plugin execute AI-generated code? =
 
@@ -173,6 +175,12 @@ Each site in a network can be connected separately. Network-wide connection is n
 The settings screens use the Onest typeface, © 2021 The Onest Project Authors, licensed under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
 
 == Changelog ==
+
+= 0.6.9 =
+* An order taken in the console, such as a trade-counter sale, comes to the shop as a WooCommerce order through the new signed `POST /wds/v1/orders`. It carries the console's order number and invoice number as meta (`_welldosu_order_id`, `_welldosu_invoice_ref`) and in its customer note, and the console's prices and total. The same console order sent again returns the order already made.
+* Its stock is marked as already reduced before its status is set, and WooCommerce never reduces, restores or adjusts stock for it: the console counted the sale and tells the shop what it may sell. WooCommerce sends no e-mail about it; the console tells the customer.
+* `PATCH /wds/v1/orders/{id}` takes `paid: true`: an order paid in the console is marked paid here, through WooCommerce's payment complete when it was waiting for payment.
+* Orders now say when they were paid (`date_paid`), each line's variation and SKU, and for an order taken in the console its order and invoice numbers. The capabilities reply says `order_create: true`.
 
 = 0.6.8 =
 * A product category or tag renamed in the console is renamed in WooCommerce too, and keeps its address (slug), description and parent category. Before, the console's products moved to a new category with the new name and the old one stayed behind, empty.
@@ -222,6 +230,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.9 =
+Orders taken in the console, such as trade-counter sales, can go to your shop as WooCommerce orders and are marked paid on both sides. Your connection is kept.
 
 = 0.6.8 =
 Categories and tags renamed or deleted in the console change in WooCommerce too, instead of leaving empty ones behind. Your connection is kept.

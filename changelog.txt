@@ -2,6 +2,12 @@
 
 The current release is listed in readme.txt. This file keeps the full history.
 
+= 0.6.9 =
+* An order taken in the console, such as a trade-counter sale, comes to the shop as a WooCommerce order through the new signed `POST /wds/v1/orders`. It carries the console's order number and invoice number as meta (`_welldosu_order_id`, `_welldosu_invoice_ref`) and in its customer note, and the console's prices and total. The same console order sent again returns the order already made.
+* Its stock is marked as already reduced before its status is set, and WooCommerce never reduces, restores or adjusts stock for it: the console counted the sale and tells the shop what it may sell. WooCommerce sends no e-mail about it; the console tells the customer.
+* `PATCH /wds/v1/orders/{id}` takes `paid: true`: an order paid in the console is marked paid here, through WooCommerce's payment complete when it was waiting for payment.
+* Orders now say when they were paid (`date_paid`), each line's variation and SKU, and for an order taken in the console its order and invoice numbers. The capabilities reply says `order_create: true`.
+
 = 0.6.8 =
 * A product category or tag renamed in the console is renamed in WooCommerce too, and keeps its address (slug), description and parent category. Before, the console's products moved to a new category with the new name and the old one stayed behind, empty.
 * A category or tag deleted in the console is deleted in WooCommerce too. Its products keep everything else. WooCommerce's default category is never deleted.

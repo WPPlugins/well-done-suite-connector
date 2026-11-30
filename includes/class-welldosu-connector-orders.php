@@ -3,10 +3,13 @@
  * Orders adapter (requires WooCommerce).
  *
  *   GET   /wds/v1/orders             – paginated list
+ *   POST  /wds/v1/orders             – an order taken in the console, sent to the shop (0.6.9)
  *   GET   /wds/v1/orders/{id}        – single order, with its notes
- *   PATCH /wds/v1/orders/{id}        – status, a note, tracking
+ *   PATCH /wds/v1/orders/{id}        – status, paid, a note, tracking
  *
- * Orders are never created, refunded, deleted or repriced here. Returns
+ * An order taken in the console carries its console id in `_welldosu_order_id`. WooCommerce never
+ * changes stock for such an order: the console counted it already and tells the shop what it may
+ * sell. Orders are never refunded, deleted or repriced here. Returns
  * {supported: false, code: "unsupported"} when WooCommerce is not active.
  *
  * @package Welldosu_Connector
@@ -33,37 +36,99 @@ final class Welldosu_Connector_Orders {
 	private const META_TRACKING_NUMBER = '_welldosu_tracking_number';
 	private const META_TRACKING_URL    = '_welldosu_tracking_url';
 
+	/** Order meta keys for an order taken in the console: its console id and its invoice number. */
+	public const META_ORDER_ID     = '_welldosu_order_id';
+	private const META_INVOICE_REF = '_welldosu_invoice_ref';
+
+	/** Statuses an order taken in the console may arrive in. */
+	private const CREATE_STATUSES = array( 'pending', 'on-hold', 'processing', 'completed' );
+
+	/** The most lines one order sent from the console may have. */
+	private const MAX_LINES = 200;
+
+	/**
+	 * Keep WooCommerce's hands off the stock of an order taken in the console. The console took the
+	 * units when the order was made and tells the shop what it may sell, so WooCommerce reducing,
+	 * restoring or adjusting them again would count the sale twice.
+	 */
+	public static function register(): void {
+		add_filter( 'woocommerce_can_reduce_order_stock', array( self::class, 'stock_untouched' ), 10, 2 );
+		add_filter( 'woocommerce_can_restore_order_stock', array( self::class, 'stock_untouched' ), 10, 2 );
+		add_filter( 'woocommerce_prevent_adjust_line_item_product_stock', array( self::class, 'item_stock_untouched' ), 10, 2 );
+	}
+
+	/**
+	 * False for an order taken in the console: WooCommerce must not change its products' stock.
+	 *
+	 * @param mixed $can   What WooCommerce or another plugin decided.
+	 * @param mixed $order The order.
+	 * @return mixed
+	 */
+	public static function stock_untouched( mixed $can, mixed $order ): mixed {
+		return self::from_console( $order ) ? false : $can;
+	}
+
+	/**
+	 * True (prevent) when the line item belongs to an order taken in the console.
+	 *
+	 * @param mixed $prevent What WooCommerce or another plugin decided.
+	 * @param mixed $item    The order line item.
+	 * @return mixed
+	 */
+	public static function item_stock_untouched( mixed $prevent, mixed $item ): mixed {
+		if ( $item instanceof \WC_Order_Item && self::from_console( $item->get_order() ) ) {
+			return true;
+		}
+		return $prevent;
+	}
+
+	/**
+	 * Whether an order was taken in the console and sent here.
+	 *
+	 * @param mixed $order An order, or anything else.
+	 */
+	private static function from_console( mixed $order ): bool {
+		return $order instanceof \WC_Order && '' !== (string) $order->get_meta( self::META_ORDER_ID );
+	}
+
 	/** Register REST routes for this adapter. */
 	public static function register_routes(): void {
 		register_rest_route(
 			'wds/v1',
 			'/orders',
 			array(
-				'methods'             => 'GET',
-				'callback'            => array( self::class, 'get_items' ),
-				'permission_callback' => array( 'Welldosu_Connector_Auth', 'verify' ),
-				'args'                => array(
-					'page'     => array(
-						'default'           => 1,
-						'sanitize_callback' => 'absint',
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( self::class, 'get_items' ),
+					'permission_callback' => array( 'Welldosu_Connector_Auth', 'verify' ),
+					'args'                => array(
+						'page'     => array(
+							'default'           => 1,
+							'sanitize_callback' => 'absint',
+						),
+						'per_page' => array(
+							'default'           => 20,
+							'sanitize_callback' => 'absint',
+						),
+						'status'   => array(
+							'default'           => '',
+							'sanitize_callback' => 'sanitize_text_field',
+						),
+						'customer' => array(
+							'default'           => 0,
+							'sanitize_callback' => 'absint',
+						),
+						// Billing e-mail, for the customer portal: one customer's orders, guest orders included.
+						'email'    => array(
+							'default'           => '',
+							'sanitize_callback' => 'sanitize_email',
+						),
 					),
-					'per_page' => array(
-						'default'           => 20,
-						'sanitize_callback' => 'absint',
-					),
-					'status'   => array(
-						'default'           => '',
-						'sanitize_callback' => 'sanitize_text_field',
-					),
-					'customer' => array(
-						'default'           => 0,
-						'sanitize_callback' => 'absint',
-					),
-					// Billing e-mail, for the customer portal: one customer's orders, guest orders included.
-					'email'    => array(
-						'default'           => '',
-						'sanitize_callback' => 'sanitize_email',
-					),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( self::class, 'create_item' ),
+					'permission_callback' => array( 'Welldosu_Connector_Auth', 'verify' ),
 				),
 			)
 		);
@@ -191,11 +256,164 @@ final class Welldosu_Connector_Orders {
 	}
 
 	/**
+	 * Make the shop's copy of an order taken in the console (a trade-counter sale, a phone order).
+	 *
+	 * The JSON body:
+	 *   wds_order_id         – the console's id for the order (required). The same id sent again
+	 *                          returns the order already made for it, so a retry never makes two.
+	 *   order_ref            – the console's order number, for the note.
+	 *   invoice_ref          – the console's invoice number, kept as meta and in the note.
+	 *   status               – pending, on-hold, processing or completed.
+	 *   paid                 – true when the customer has paid; the order then has a paid date.
+	 *   lines                – up to 200 of { product_id, variation_id, name, quantity, total }. A line
+	 *                          with no product here (a service, an add-on) is kept by its name alone.
+	 *   shipping             – { method_title, total } when it goes by courier.
+	 *   billing, delivery    – name, company, email, phone and address, as WooCommerce keeps them.
+	 *   payment_method, payment_method_title, customer_note, currency, total.
+	 *
+	 * The order's stock is marked as already reduced before its status is set, so WooCommerce never
+	 * takes the units again: the console took them. WooCommerce's own e-mails are not sent for it,
+	 * because the console tells the customer itself. Needs the administrator who connected the site
+	 * to be allowed to edit shop orders.
+	 *
+	 * @param \WP_REST_Request $request Incoming REST request.
+	 * @return \WP_REST_Response
+	 */
+	public static function create_item( \WP_REST_Request $request ): \WP_REST_Response {
+		if ( ! self::woo_active() ) {
+			return new \WP_REST_Response(
+				array(
+					'supported' => false,
+					'code'      => 'unsupported',
+				),
+				200
+			);
+		}
+
+		$cached = Welldosu_Connector_Rest::check_idempotency( $request );
+		if ( null !== $cached ) {
+			return $cached;
+		}
+
+		$replay = Welldosu_Connector_Auth::record_write( $request );
+		if ( is_wp_error( $replay ) ) {
+			return new \WP_REST_Response( array( 'error' => $replay->get_error_message() ), 401 );
+		}
+		if ( ! Welldosu_Connector_Rest::authorized_user_can( 'edit_shop_orders' ) ) {
+			return new \WP_REST_Response( array( 'error' => 'The user who connected this site cannot edit shop orders.' ), 403 );
+		}
+
+		$json = $request->get_json_params();
+		if ( ! is_array( $json ) ) {
+			$json = array();
+		}
+
+		$console_id = sanitize_text_field( (string) ( $json['wds_order_id'] ?? '' ) );
+		if ( '' === $console_id || mb_strlen( $console_id ) > 64 ) {
+			return new \WP_REST_Response( array( 'error' => 'The order needs its Well Done Suite id.' ), 422 );
+		}
+
+		// The same console order sent again (a retry, an answer that never arrived) gets the order made for it.
+		$existing = self::find_from_console( $console_id );
+		if ( $existing instanceof \WC_Order ) {
+			$response = new \WP_REST_Response( array_merge( self::prepare_item( $existing, true ), array( 'created' => false ) ), 200 );
+			Welldosu_Connector_Rest::save_idempotency( $request, $response );
+			return $response;
+		}
+
+		$status = sanitize_key( (string) ( $json['status'] ?? 'pending' ) );
+		if ( ! in_array( $status, self::CREATE_STATUSES, true ) ) {
+			return new \WP_REST_Response( array( 'error' => 'An order from Well Done Suite can arrive pending payment, on hold, processing or completed.' ), 422 );
+		}
+
+		$lines = isset( $json['lines'] ) && is_array( $json['lines'] ) ? array_values( array_filter( $json['lines'], 'is_array' ) ) : array();
+		if ( ! $lines ) {
+			return new \WP_REST_Response( array( 'error' => 'The order has no lines.' ), 422 );
+		}
+		if ( count( $lines ) > self::MAX_LINES ) {
+			return new \WP_REST_Response( array( 'error' => 'An order can have up to 200 lines.' ), 422 );
+		}
+
+		$order = new \WC_Order();
+		$order->set_created_via( 'welldosu' );
+		$order->set_status( 'pending' );
+		$order->set_currency( self::currency( (string) ( $json['currency'] ?? '' ) ) );
+		$order->update_meta_data( self::META_ORDER_ID, $console_id );
+		$order->update_meta_data( self::META_INVOICE_REF, mb_substr( sanitize_text_field( (string) ( $json['invoice_ref'] ?? '' ) ), 0, 64 ) );
+
+		foreach ( $lines as $line ) {
+			$order->add_item( self::line_item( $line ) );
+		}
+		if ( isset( $json['shipping'] ) && is_array( $json['shipping'] ) ) {
+			$title = mb_substr( sanitize_text_field( (string) ( $json['shipping']['method_title'] ?? '' ) ), 0, 120 );
+			if ( '' !== $title ) {
+				$shipping = new \WC_Order_Item_Shipping();
+				$shipping->set_method_title( $title );
+				$shipping->set_method_id( 'welldosu' );
+				$shipping->set_total( wc_format_decimal( (string) ( $json['shipping']['total'] ?? '0' ), 2 ) );
+				$order->add_item( $shipping );
+			}
+		}
+
+		$order->set_address( self::address( $json['billing'] ?? array(), true ), 'billing' );
+		$order->set_address( self::address( $json['delivery'] ?? array(), false ), 'shipping' );
+		$order->set_payment_method( mb_substr( sanitize_key( (string) ( $json['payment_method'] ?? '' ) ), 0, 60 ) );
+		$order->set_payment_method_title( mb_substr( sanitize_text_field( (string) ( $json['payment_method_title'] ?? '' ) ), 0, 120 ) );
+		$order->set_customer_note( mb_substr( sanitize_textarea_field( (string) ( $json['customer_note'] ?? '' ) ), 0, 2000 ) );
+
+		// The console's prices are what the customer pays: no tax is added here, and its total stands.
+		$order->calculate_totals( false );
+		if ( isset( $json['total'] ) && is_numeric( $json['total'] ) ) {
+			$order->set_total( wc_format_decimal( (string) $json['total'], 2 ) );
+		}
+		$order->save();
+
+		// Before any status change: the console took the units, so WooCommerce must not take them again.
+		$order->get_data_store()->set_stock_reduced( $order->get_id(), true );
+
+		$paid = ! empty( $json['paid'] );
+		self::quietly(
+			static function () use ( $order, $status, $paid ): void {
+				if ( $paid ) {
+					$order->set_date_paid( time() );
+				}
+				$order->set_status( $status );
+				$order->save();
+			}
+		);
+
+		$order_ref   = mb_substr( sanitize_text_field( (string) ( $json['order_ref'] ?? '' ) ), 0, 64 );
+		$invoice_ref = (string) $order->get_meta( self::META_INVOICE_REF );
+		self::add_note(
+			$order,
+			'' === $invoice_ref
+				/* translators: %s: console order number. */
+				? sprintf( __( 'Taken in Well Done Suite as order %s.', 'well-done-suite-connector' ), '' === $order_ref ? $console_id : $order_ref )
+				/* translators: 1: console order number, 2: invoice number. */
+				: sprintf( __( 'Taken in Well Done Suite as order %1$s, invoice %2$s.', 'well-done-suite-connector' ), '' === $order_ref ? $console_id : $order_ref, $invoice_ref ),
+			false,
+			''
+		);
+
+		$fresh = wc_get_order( $order->get_id() );
+		if ( ! $fresh instanceof \WC_Order ) {
+			return new \WP_REST_Response( array( 'error' => 'Failed to retrieve the new order.' ), 500 );
+		}
+		$response = new \WP_REST_Response( array_merge( self::prepare_item( $fresh, true ), array( 'created' => true ) ), 201 );
+		Welldosu_Connector_Rest::save_idempotency( $request, $response );
+		return $response;
+	}
+
+	/**
 	 * Change an order's status, add a note, or record its tracking.
 	 *
 	 * Only keys present in the JSON body are acted on:
 	 *   status          – one of SETTABLE_STATUSES, through WC_Order::update_status(), so WooCommerce
-	 *                     sends its own customer emails and stock changes exactly as in wp-admin.
+	 *                     sends its own customer emails and stock changes exactly as in wp-admin. An
+	 *                     order taken in the console changes no stock and sends no e-mail.
+	 *   paid            – true: the customer paid (0.6.9). Through WC_Order::payment_complete() when
+	 *                     the order was waiting for payment, else its paid date is set. No stock moves
+	 *                     and WooCommerce sends no e-mail for it. payment_method_title may come with it.
 	 *   note            – plain text; with customer_note true WooCommerce emails it to the customer.
 	 *   author          – name shown on the note.
 	 *   tracking_number – stored on the order with tracking_url and noted privately.
@@ -271,10 +489,43 @@ final class Welldosu_Connector_Orders {
 			}
 		}
 
-		if ( null !== $status && $status !== $order->get_status() ) {
-			$order->update_status( $status, __( 'Changed in Well Done Suite.', 'well-done-suite-connector' ), true );
+		$paid = ! empty( $json['paid'] );
+		if ( $paid && 'refunded' === $order->get_status() ) {
+			return new \WP_REST_Response( array( 'error' => 'This order was refunded. Change it in WooCommerce.' ), 409 );
+		}
+		if ( $paid && array_key_exists( 'payment_method_title', $json ) ) {
+			$title = mb_substr( sanitize_text_field( (string) $json['payment_method_title'] ), 0, 120 );
+			if ( '' !== $title ) {
+				$order->set_payment_method_title( $title );
+			}
+		}
+
+		$change = static function () use ( $order, $status ): void {
+			if ( null !== $status && $status !== $order->get_status() ) {
+				$order->update_status( $status, __( 'Changed in Well Done Suite.', 'well-done-suite-connector' ), true );
+			} else {
+				$order->save();
+			}
+		};
+		// An order taken in the console: the console tells the customer, so WooCommerce stays quiet.
+		if ( self::from_console( $order ) ) {
+			self::quietly( $change );
 		} else {
-			$order->save();
+			$change();
+		}
+
+		if ( $paid && ! $order->get_date_paid() ) {
+			self::quietly(
+				static function () use ( $order ): void {
+					if ( $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
+						$order->payment_complete();
+					} else {
+						$order->set_date_paid( time() );
+						$order->save();
+					}
+				}
+			);
+			self::add_note( $order, __( 'Marked paid in Well Done Suite.', 'well-done-suite-connector' ), false, $author );
 		}
 
 		if ( $tracking ) {
@@ -345,6 +596,114 @@ final class Welldosu_Connector_Orders {
 		return $notes;
 	}
 
+	/**
+	 * The order made here for a console order, whatever its status now, or null.
+	 *
+	 * @param string $console_id The console's id for the order.
+	 */
+	private static function find_from_console( string $console_id ): ?\WC_Order {
+		// meta_key and meta_value work on both order stores (the posts table and HPOS); meta_query only on HPOS.
+		$found = wc_get_orders(
+			array(
+				'limit'      => 1,
+				'type'       => 'shop_order',
+				'status'     => array_merge( array_keys( wc_get_order_statuses() ), array( 'trash' ) ),
+				'meta_key'   => self::META_ORDER_ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one meta key, read only when the console sends an order.
+				'meta_value' => $console_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
+			)
+		);
+		$order = is_array( $found ) && $found ? reset( $found ) : null;
+		// Only the order that really carries this id: a store that ignored the meta filter must not hand back another.
+		return $order instanceof \WC_Order && (string) $order->get_meta( self::META_ORDER_ID ) === $console_id ? $order : null;
+	}
+
+	/**
+	 * One line of a console order: the shop's product (or variation) when it names one that is here,
+	 * else the line by its name alone. Its price is the console's.
+	 *
+	 * @param array<string, mixed> $line { product_id, variation_id, name, quantity, total }.
+	 */
+	private static function line_item( array $line ): \WC_Order_Item_Product {
+		$item         = new \WC_Order_Item_Product();
+		$product_id   = absint( $line['product_id'] ?? 0 );
+		$variation_id = absint( $line['variation_id'] ?? 0 );
+		$product      = $variation_id > 0 ? wc_get_product( $variation_id ) : null;
+		if ( ! $product instanceof \WC_Product && $product_id > 0 ) {
+			$product = wc_get_product( $product_id );
+		}
+		if ( $product instanceof \WC_Product ) {
+			$item->set_product( $product );
+		}
+		$name = mb_substr( sanitize_text_field( (string) ( $line['name'] ?? '' ) ), 0, 200 );
+		if ( '' !== $name ) {
+			$item->set_name( $name );
+		} elseif ( ! $product instanceof \WC_Product ) {
+			$item->set_name( __( 'Item', 'well-done-suite-connector' ) );
+		}
+		$item->set_quantity( max( 1, absint( $line['quantity'] ?? 1 ) ) );
+		$total = wc_format_decimal( (string) ( $line['total'] ?? '0' ), 2 );
+		$item->set_subtotal( $total );
+		$item->set_total( $total );
+		return $item;
+	}
+
+	/**
+	 * A billing or delivery address from the console, cleaned, in WooCommerce's keys.
+	 *
+	 * @param mixed $raw     The address as sent.
+	 * @param bool  $billing Billing (with email) or delivery.
+	 * @return array<string, string>
+	 */
+	private static function address( mixed $raw, bool $billing ): array {
+		$raw  = is_array( $raw ) ? $raw : array();
+		$keys = array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone' );
+		$out  = array();
+		foreach ( $keys as $key ) {
+			$out[ $key ] = mb_substr( sanitize_text_field( (string) ( $raw[ $key ] ?? '' ) ), 0, 200 );
+		}
+		$out['country'] = strtoupper( mb_substr( $out['country'], 0, 2 ) );
+		if ( $billing ) {
+			$out['email'] = sanitize_email( (string) ( $raw['email'] ?? '' ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * A three-letter currency code WooCommerce knows, else the shop's own.
+	 *
+	 * @param string $code The currency sent.
+	 */
+	private static function currency( string $code ): string {
+		$code = strtoupper( sanitize_key( $code ) );
+		return '' !== $code && array_key_exists( $code, get_woocommerce_currencies() ) ? $code : get_woocommerce_currency();
+	}
+
+	/**
+	 * Run a change with WooCommerce's e-mails switched off, for orders the console tells the customer about.
+	 *
+	 * @param callable $change The change.
+	 */
+	private static function quietly( callable $change ): void {
+		$ids = array();
+		if ( function_exists( 'WC' ) && WC()->mailer() ) {
+			foreach ( WC()->mailer()->get_emails() as $email ) {
+				if ( $email instanceof \WC_Email && '' !== (string) $email->id ) {
+					$ids[] = (string) $email->id;
+				}
+			}
+		}
+		foreach ( $ids as $id ) {
+			add_filter( 'woocommerce_email_enabled_' . $id, '__return_false', 999 );
+		}
+		try {
+			$change();
+		} finally {
+			foreach ( $ids as $id ) {
+				remove_filter( 'woocommerce_email_enabled_' . $id, '__return_false', 999 );
+			}
+		}
+	}
+
 	/** Return true when WooCommerce is active. */
 	private static function woo_active(): bool {
 		return function_exists( 'wc_get_orders' ) && class_exists( '\WC_Order' );
@@ -361,12 +720,15 @@ final class Welldosu_Connector_Orders {
 		$items = array();
 		foreach ( $order->get_items() as $item ) {
 			if ( $item instanceof \WC_Order_Item_Product ) {
+				$product = $item->get_product();
 				$items[] = array(
-					'product_id' => $item->get_product_id(),
-					'name'       => $item->get_name(),
-					'quantity'   => $item->get_quantity(),
-					'subtotal'   => $item->get_subtotal(),
-					'total'      => $item->get_total(),
+					'product_id'   => $item->get_product_id(),
+					'variation_id' => $item->get_variation_id(),
+					'sku'          => $product instanceof \WC_Product ? $product->get_sku() : '',
+					'name'         => $item->get_name(),
+					'quantity'     => $item->get_quantity(),
+					'subtotal'     => $item->get_subtotal(),
+					'total'        => $item->get_total(),
 				);
 			}
 		}
@@ -427,6 +789,10 @@ final class Welldosu_Connector_Orders {
 			'date_created'         => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d H:i:s' ) : null,
 			'date_modified'        => $order->get_date_modified() ? $order->get_date_modified()->date( 'Y-m-d H:i:s' ) : null,
 			'date_completed'       => $order->get_date_completed() ? $order->get_date_completed()->date( 'Y-m-d H:i:s' ) : null,
+			'date_paid'            => $order->get_date_paid() ? $order->get_date_paid()->date( 'Y-m-d H:i:s' ) : null,
+			// An order taken in the console: its console id and invoice number, '' for the shop's own orders.
+			'wds_order_id'         => (string) $order->get_meta( self::META_ORDER_ID ),
+			'wds_invoice_ref'      => (string) $order->get_meta( self::META_INVOICE_REF ),
 			'note'                 => $order->get_customer_note(),
 			'tracking_number'      => (string) $order->get_meta( self::META_TRACKING_NUMBER ),
 			'tracking_url'         => (string) $order->get_meta( self::META_TRACKING_URL ),

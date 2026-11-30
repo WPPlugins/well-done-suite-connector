@@ -62,6 +62,8 @@ final class Welldosu_Connector_Capabilities {
 					'services'        => null !== $woo_version,
 					'orders'          => null !== $woo_version,
 					'order_updates'   => null !== $woo_version,
+					// 0.6.9: orders taken in the console are made here, and marked paid from it.
+					'order_create'    => null !== $woo_version,
 					'product_terms'   => null !== $woo_version,
 					'forms'           => true,
 					'privacy'         => true,

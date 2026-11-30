@@ -162,6 +162,16 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.9', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'An order taken in the console, such as a trade-counter sale, can come to this shop as a WooCommerce order, with the console’s order and invoice numbers on it. The console counted its stock, so WooCommerce never takes the units again.', 'well-done-suite-connector' ); ?></li>
+						<li><?php esc_html_e( 'When the order is paid in the console it is marked paid here too, and a payment taken here marks it paid in the console. The invoice stays the console’s.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.8', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'A product category or tag renamed in the console is renamed here too, and keeps its address, description and place among the categories. Before, a new category was made and the old one stayed behind, empty.', 'well-done-suite-connector' ); ?></li>
@@ -313,9 +323,10 @@ final class Welldosu_Connector_Overview {
 			array( 'PATCH /wds/v1/products/{id}', __( 'Update a product’s name, descriptions, prices, SKU, stock, status, categories, tags, images and their alt text, attributes, cross-sells, upsells, bundle, SEO title and description, and listed variations. An image given as a web address is copied into the media library once. Never deletes a product or a variation.', 'well-done-suite-connector' ), $write ),
 			array( 'PATCH /wds/v1/terms/{taxonomy}', __( 'Rename a product category or tag, or change its address, description or parent category, when it changes in the console. A rename keeps the category’s address unless the console sends a new one.', 'well-done-suite-connector' ), $write ),
 			array( 'DELETE /wds/v1/terms/{taxonomy}', __( 'Delete a product category or tag deleted in the console. Its products keep everything else. WooCommerce’s default category is never deleted.', 'well-done-suite-connector' ), $write ),
-			array( 'GET /wds/v1/orders', __( 'WooCommerce orders: order and customer IDs, status, totals, payment-method label, billing and delivery name, company, address, phone, email, delivery method, line items, dates, customer note and tracking. Never card, bank or gateway data. Can be narrowed to one customer by user ID or billing email, for the customer portal.', 'well-done-suite-connector' ), $read ),
+			array( 'GET /wds/v1/orders', __( 'WooCommerce orders: order and customer IDs, status, totals, payment-method label, billing and delivery name, company, address, phone, email, delivery method, line items, dates (paid date included), customer note and tracking, and for an order taken in the console its Well Done Suite order and invoice numbers. Never card, bank or gateway data. Can be narrowed to one customer by user ID or billing email, for the customer portal.', 'well-done-suite-connector' ), $read ),
+			array( 'POST /wds/v1/orders', __( 'Make the shop’s copy of an order taken in the console, such as a trade-counter sale: its lines (by product, or by name when the product is not in the shop), prices and total as the console has them, billing and delivery details, payment-method label, status, a customer note with the console’s order and invoice numbers, and those numbers as order meta. The same console order sent again returns the order already made. Its stock is marked as already reduced, because the console counted it, and WooCommerce never reduces, restores or adjusts stock for it. WooCommerce sends no e-mail for it.', 'well-done-suite-connector' ), $write ),
 			array( 'GET /wds/v1/orders/{id}', __( 'One order with the same fields and its order notes.', 'well-done-suite-connector' ), $read ),
-			array( 'PATCH /wds/v1/orders/{id}', __( 'Set an order to pending payment, on hold, processing, completed or cancelled through WooCommerce, which sends its usual customer emails; add an order note, emailed by WooCommerce when it is for the customer; record a tracking number and link. Never creates, refunds, reprices or deletes an order.', 'well-done-suite-connector' ), $write ),
+			array( 'PATCH /wds/v1/orders/{id}', __( 'Set an order to pending payment, on hold, processing, completed or cancelled through WooCommerce, which sends its usual customer emails; mark an order paid when it was paid in the console; add an order note, emailed by WooCommerce when it is for the customer; record a tracking number and link. An order taken in the console changes no stock and WooCommerce sends no e-mail for it. Never refunds, reprices or deletes an order.', 'well-done-suite-connector' ), $write ),
 			array( 'GET /wds/v1/privacy', __( 'The cookie notice settings, which page is set as the privacy policy and whether it is published, and whether the theme has its own cookie notice.', 'well-done-suite-connector' ), $read ),
 			array( 'PUT /wds/v1/privacy/banner', __( 'Save the cookie notice settings: shown or not, where, its wording and button labels, and whether the theme’s own notice is switched off.', 'well-done-suite-connector' ), $write ),
 			array( 'POST /wds/v1/privacy/notice', __( 'Publish a privacy & cookies notice page and set it as the privacy policy page. A page this endpoint did not create is never changed; a new page is made instead.', 'well-done-suite-connector' ), $write ),
