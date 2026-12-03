@@ -752,6 +752,10 @@ final class Welldosu_Connector_Orders {
 			'total'                => $order->get_total(),
 			'subtotal'             => $order->get_subtotal(),
 			'total_tax'            => $order->get_total_tax(),
+			// The total above stays the original amount. A partial return leaves the order
+			// processing or completed, so these say how much of it, and of its VAT, was given back.
+			'total_refunded'       => wc_format_decimal( $order->get_total_refunded() ),
+			'total_tax_refunded'   => wc_format_decimal( $order->get_total_tax_refunded() ),
 			'shipping_total'       => $order->get_shipping_total(),
 			'discount_total'       => $order->get_discount_total(),
 			'payment_method'       => $order->get_payment_method(),

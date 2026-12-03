@@ -162,6 +162,15 @@ final class Welldosu_Connector_Overview {
 
 			<div class="welldosu-card">
 				<div class="welldosu-card-body">
+					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.10', 'well-done-suite-connector' ); ?></h2>
+					<ul class="welldosu-disclosure-list">
+						<li><?php esc_html_e( 'A shop order now says how much of it was given back, and how much of that was VAT. The order total stays the original amount.', 'well-done-suite-connector' ); ?></li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="welldosu-card">
+				<div class="welldosu-card-body">
 					<h2 class="welldosu-card-heading"><?php esc_html_e( 'What changed in 0.6.9', 'well-done-suite-connector' ); ?></h2>
 					<ul class="welldosu-disclosure-list">
 						<li><?php esc_html_e( 'An order taken in the console, such as a trade-counter sale, can come to this shop as a WooCommerce order, with the console’s order and invoice numbers on it. The console counted its stock, so WooCommerce never takes the units again.', 'well-done-suite-connector' ); ?></li>

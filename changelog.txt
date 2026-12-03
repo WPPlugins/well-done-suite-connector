@@ -2,6 +2,9 @@
 
 The current release is listed in readme.txt. This file keeps the full history.
 
+= 0.6.10 =
+* Fix: a shop order now says how much of it was given back, and how much of that was VAT. The order total stays the original amount. A partial return leaves the order processing or completed, so without this the console counted the whole order.
+
 = 0.6.9 =
 * An order taken in the console, such as a trade-counter sale, comes to the shop as a WooCommerce order through the new signed `POST /wds/v1/orders`. It carries the console's order number and invoice number as meta (`_welldosu_order_id`, `_welldosu_invoice_ref`) and in its customer note, and the console's prices and total. The same console order sent again returns the order already made.
 * Its stock is marked as already reduced before its status is set, and WooCommerce never reduces, restores or adjusts stock for it: the console counted the sale and tells the shop what it may sell. WooCommerce sends no e-mail about it; the console tells the customer.

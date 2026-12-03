@@ -3,7 +3,7 @@ Contributors: welldonesuite
 Tags: woocommerce, orders, forms, customer portal, business
 Requires at least: 6.3
 Tested up to: 7.1
-Stable tag: 0.6.9
+Stable tag: 0.6.10
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -176,9 +176,12 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 
 == Changelog ==
 
+= 0.6.10 =
+* Fix: a shop order now says how much of it was given back, and how much of that was VAT. The order total stays the original amount. A partial return leaves the order processing or completed, so without this the console counted the whole order.
+
 = 0.6.9 =
 * An order taken in the console, such as a trade-counter sale, comes to the shop as a WooCommerce order through the new signed `POST /wds/v1/orders`. It carries the console's order number and invoice number as meta (`_welldosu_order_id`, `_welldosu_invoice_ref`) and in its customer note, and the console's prices and total. The same console order sent again returns the order already made.
-* Its stock is marked as already reduced before its status is set, and WooCommerce never reduces, restores or adjusts stock for it: the console counted the sale and tells the shop what it may sell. WooCommerce sends no e-mail about it; the console tells the customer.
+* Its stock is marked as already reduced before its status is set, and WooCommerce never reduces, restores or adjusts stock for it: the console counted the sale and tells the shop what it may sell. WooCommerce sends no e-mail about it. The customer hears from the console only when a rule, the invoice or a person sends them something.
 * `PATCH /wds/v1/orders/{id}` takes `paid: true`: an order paid in the console is marked paid here, through WooCommerce's payment complete when it was waiting for payment.
 * Orders now say when they were paid (`date_paid`), each line's variation and SKU, and for an order taken in the console its order and invoice numbers. The capabilities reply says `order_create: true`.
 
@@ -230,6 +233,9 @@ The settings screens use the Onest typeface, © 2021 The Onest Project Authors, 
 Earlier versions are listed in `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 0.6.10 =
+A partly refunded shop order now tells the console how much was given back. Your connection is kept.
 
 = 0.6.9 =
 Orders taken in the console, such as trade-counter sales, can go to your shop as WooCommerce orders and are marked paid on both sides. Your connection is kept.
